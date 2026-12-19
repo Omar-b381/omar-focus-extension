@@ -121,11 +121,13 @@ async function pomodoroFinished() {
 /* ---------- events ---------- */
 chrome.runtime.onInstalled.addListener(async () => {
   await schedulePrayers();
+  checkForUpdate();
   await schedulePomodoro();
   chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(async () => {
   await schedulePrayers();
+  checkForUpdate();
   await schedulePomodoro();
 });
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -289,6 +291,8 @@ schedulePrayers = async function () { await _origSchedulePrayers(); await schedu
 
 /* ---------- daily update check against the free update hub ---------- */
 async function checkForUpdate() {
+  // Always re-arm the next check first, whatever happens below.
+  chrome.alarms.create("update-check", { when: Date.now() + 6 * 3600 * 1000 });
   const settings = await OF.getSettings();
   if (!settings.updateNotify || !settings.updateHubUrl) return;
   try {
@@ -300,8 +304,7 @@ async function checkForUpdate() {
     notify("update-" + info.latest,
       "في نسخة جديدة من Omar Focus: " + info.latest,
       (info.notes ? info.notes + " — " : "") + "دوس هنا للتنزيل، وبعدين استبدل الفولدر وReload.");
-  } catch (e) { /* hub offline: stay silent, retry tomorrow */ }
-  chrome.alarms.create("update-check", { when: Date.now() + 24 * 3600 * 1000 });
+  } catch (e) { /* hub offline: stay silent, retry at next check */ }
 }
 const _origScheduleCaptureAlarms = scheduleCaptureAlarms;
 scheduleCaptureAlarms = async function () {
