@@ -27,7 +27,7 @@ chrome.runtime.onMessage.addListener((message) => {
   if (!message) return;
   if (message.type === "offscreen-stop") { stopAll(); return; }
   if (message.type !== "offscreen-play") return;
-  if (message.kind === "adhan" && message.url) {
+  if ((message.kind === "adhan" || message.kind === "voice") && message.url) {
     stopAll();
     currentAudio = new Audio(message.url);
     currentAudio.volume = Math.min(1, Math.max(0, message.volume == null ? 0.9 : message.volume));
