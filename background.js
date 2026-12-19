@@ -166,6 +166,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || !message.type) return sendResponse(null);
     if (message.type === "reschedule-all") { await schedulePrayers(); await schedulePomodoro(); }
     if (message.type === "check-prayer-reminder") { await prayerReminderCheck(); }
+    if (message.type === "test-prayer-voice") { speakArabic(OF.prayerPhrase("العصر", 10, 90)); }
     else if (message.type === "pomodoro-schedule" || message.type === "pomodoro-clear") await schedulePomodoro();
     else if (message.type === "play-adhan") await playAudio("adhan");
     else if (message.type === "stop-audio") await stopAudio();
@@ -341,6 +342,8 @@ async function prayerReminderCheck() {
   if (Date.now() - anchor < everyMs - 30000) return; // not due yet
   const mins = Math.max(1, Math.round((Date.now() - pending.date.getTime()) / 60000));
   await OF.store.set({ lastPrayerRemind: { key: pending.key, at: Date.now() } });
+  if (settings.prayerVoice !== false) speakArabic(OF.prayerPhrase(pending.ar, mins,
+    info.next && !info.next.tomorrow ? Math.round((info.next.date.getTime() - Date.now()) / 60000) : null));
   notify("prayer-remind-" + pending.key + "-" + Date.now(),
     "صلاة " + pending.ar + " — لسه ما علّمتش عليها",
     "دخل وقتها من " + mins + " دقيقة. صليتها؟ علّم عليها عشان التذكير يقف.",
@@ -353,3 +356,12 @@ chrome.notifications.onButtonClicked.addListener(async (id, buttonIndex) => {
   chrome.notifications.clear(id);
   await schedulePrayerReminder();
 });
+
+function speakArabic(text) {
+  try {
+    if (!chrome.tts) return;
+    chrome.tts.stop();
+    chrome.tts.speak(text, { lang: "ar-EG", rate: 0.92, pitch: 1.0, volume: 1.0,
+      onEvent: () => {} });
+  } catch (e) { /* no Arabic voice on this system: notification still shows */ }
+}

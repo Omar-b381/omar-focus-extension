@@ -28,6 +28,7 @@
     prePrayerMin: 10,
     prayerRemind: true,
     prayerRemindEveryMin: 10,
+  prayerVoice: true,
     autoStartBreak: false,
     focusBlocker: false,
     blockSites: "facebook.com, youtube.com, instagram.com, x.com, tiktok.com"
@@ -341,4 +342,16 @@ OF.pendingPrayer = function (list, doneMap, now) {
     return doneMap[p.key] ? null : p;
   }
   return null;
+};
+
+/* ---------- spoken prayer reminder phrases ---------- */
+OF.prayerPhrase = function (ar, minsSince, minsToNext) {
+  const name = "صلاة " + ar;
+  if (minsToNext != null && minsToNext <= 20) {
+    return "انتبه، لم يتبقَّ على خروج وقت " + name + " إلا نحو " + minsToNext + " دقيقة. قم إلى صلاتك الآن.";
+  }
+  if (minsSince <= 15) return "حان وقت " + name + ". اترك ما في يدك دقائق، وقم إلى صلاتك.";
+  if (minsSince <= 35) return name + " ما زالت تنتظرك. ركعات قليلة، وراحة كبيرة بعدها.";
+  if (minsSince <= 60) return "مرّ على دخول وقت " + name + " أكثر من نصف ساعة. لا تؤجّلها أكثر، صلِّها الآن.";
+  return "طال انتظار " + name + ". قم الآن، فالصلاة خيرٌ مما أنت فيه.";
 };

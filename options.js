@@ -49,6 +49,7 @@ async function load() {
   $("#blockSites").value = settings.blockSites;
   $("#prePrayerMin").value = settings.prePrayerMin;
   $("#prayerRemind").checked = settings.prayerRemind !== false;
+  $("#prayerVoice").checked = settings.prayerVoice !== false;
   $("#prayerRemindEveryMin").value = settings.prayerRemindEveryMin || 10;
   $("#newTabDashboard").checked = settings.newTabDashboard !== false;
   $("#updateNotify").checked = settings.updateNotify;
@@ -80,6 +81,7 @@ function collect() {
     blockSites: $("#blockSites").value.trim(),
     prePrayerMin: Math.min(60, Math.max(0, Number($("#prePrayerMin").value) || 0)),
     prayerRemind: $("#prayerRemind").checked,
+    prayerVoice: $("#prayerVoice").checked,
     prayerRemindEveryMin: Math.min(60, Math.max(1, Number($("#prayerRemindEveryMin").value) || 10)),
     newTabDashboard: $("#newTabDashboard").checked,
     updateNotify: $("#updateNotify").checked,
@@ -212,4 +214,9 @@ $("#checkUpdateNow").addEventListener("click", async () => {
       ? "في نسخة جديدة " + info.latest + " (أنت على " + info.current + "): " + info.downloadUrl
       : "أنت على أحدث نسخة (" + info.current + ").");
   } catch (e) { msg("#updateMsg", "الفحص فشل: " + e.message, true); }
+});
+
+const _tpv = document.querySelector("#testPrayerVoice");
+if (_tpv) _tpv.addEventListener("click", () => {
+  try { chrome.runtime.sendMessage({ type: "test-prayer-voice" }); } catch (e) {}
 });
