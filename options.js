@@ -48,6 +48,8 @@ async function load() {
   $("#focusBlocker").checked = settings.focusBlocker;
   $("#blockSites").value = settings.blockSites;
   $("#prePrayerMin").value = settings.prePrayerMin;
+  $("#prayerRemind").checked = settings.prayerRemind !== false;
+  $("#prayerRemindEveryMin").value = settings.prayerRemindEveryMin || 10;
   $("#newTabDashboard").checked = settings.newTabDashboard !== false;
   $("#updateNotify").checked = settings.updateNotify;
   $("#updateHubUrl").value = settings.updateHubUrl || "";
@@ -77,6 +79,8 @@ function collect() {
     focusBlocker: $("#focusBlocker").checked,
     blockSites: $("#blockSites").value.trim(),
     prePrayerMin: Math.min(60, Math.max(0, Number($("#prePrayerMin").value) || 0)),
+    prayerRemind: $("#prayerRemind").checked,
+    prayerRemindEveryMin: Math.min(60, Math.max(1, Number($("#prayerRemindEveryMin").value) || 10)),
     newTabDashboard: $("#newTabDashboard").checked,
     updateNotify: $("#updateNotify").checked,
     updateHubUrl: $("#updateHubUrl").value.trim().replace(/\/+$/, "")

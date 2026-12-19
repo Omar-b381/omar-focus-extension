@@ -352,11 +352,12 @@ function renderNextPrayer() {
   $("#npTime").textContent = OF.fmtTime(n.date);
   $("#npSub").textContent = OF.cityAr(settings.city) + " • بعد " + OF.fmtCountdown(n.date - Date.now());
 }
-function renderPrayer() {
+async function renderPrayer() {
   renderNextPrayer();
   if (!prayerInfo) return;
   $("#hijri").textContent = (prayerInfo.today.hijri || "") + " • " + OF.cityAr(settings.city);
   const now = new Date();
+  const doneMap = await OF.getPrayerDone();
   const list = $("#prayerList"); list.innerHTML = "";
   prayerInfo.list.forEach((p) => {
     const row = document.createElement("div");
@@ -366,6 +367,19 @@ function renderPrayer() {
     const name = document.createElement("div"); name.className = "p-name"; name.textContent = p.ar;
     const time = document.createElement("div"); time.className = "p-time"; time.textContent = OF.fmtTime(p.date);
     row.append(name, time);
+    if (!p.noAdhan) {
+      const done = !!doneMap[p.key];
+      const btn = document.createElement("button");
+      btn.className = "p-done" + (done ? " done" : "");
+      btn.textContent = done ? "صليتها ✓" : "صليتها؟";
+      btn.title = done ? "دوس لو عاوز تلغي العلامة" : "علّم إنك صليت عشان التذكير يقف";
+      btn.addEventListener("click", async () => {
+        await OF.setPrayerDone(p.key, !done);
+        sendBg({ type: "reschedule-all" });
+        renderPrayer();
+      });
+      row.appendChild(btn);
+    }
     list.appendChild(row);
   });
 }

@@ -47,7 +47,7 @@
     "tabs",
     "activeTab"
   ],
-  "version": "2.1.2",
+  "version": "2.2.0",
   "side_panel": {
     "default_path": "popup.html"
   },

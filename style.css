@@ -153,3 +153,5 @@ a{color:var(--teal-dark);font-weight:700}
 .dash-actions button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px;font-size:13px;font-weight:800;color:var(--ink)}
 .dash-actions button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
 .blocked-note{background:#FFF4EC;border:2px solid var(--orange);border-radius:16px;padding:16px 18px;font-size:18px;font-weight:800;line-height:1.8;margin-top:20px}
+.p-done{border:1.5px solid var(--border,#ddd);background:var(--surface,#fff);border-radius:999px;padding:5px 14px;font-family:inherit;font-weight:700;cursor:pointer;color:var(--muted,#667)}
+.p-done.done{background:#1d9e75;border-color:#1d9e75;color:#fff}

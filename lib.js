@@ -26,6 +26,8 @@
     updateNotify: true,
     newTabDashboard: true,
     prePrayerMin: 10,
+    prayerRemind: true,
+    prayerRemindEveryMin: 10,
     autoStartBreak: false,
     focusBlocker: false,
     blockSites: "facebook.com, youtube.com, instagram.com, x.com, tiktok.com"
@@ -311,4 +313,32 @@ OF.checkUpdateHub = async function (hubUrl) {
   return { current, latest: info.latestVersion, notes: info.notes || "",
     downloadUrl: info.download ? new URL(info.download, base + "/").href : base,
     hasUpdate: OF.compareVersions(info.latestVersion, current) > 0 };
+};
+
+/* ---------- prayer done tracking ---------- */
+OF.getPrayerDone = async function () {
+  const { prayerDone } = await OF.store.get(["prayerDone"]);
+  if (!prayerDone || prayerDone.dateKey !== OF.dateKey()) return {};
+  return prayerDone.done || {};
+};
+OF.setPrayerDone = async function (key, done) {
+  const current = await OF.getPrayerDone();
+  if (done) current[key] = Date.now(); else delete current[key];
+  await OF.store.set({ prayerDone: { dateKey: OF.dateKey(), done: current } });
+  return current;
+};
+// Latest prayer whose time has passed, not marked done, and whose window
+// (until the next prayer, or midnight for Isha) is still open.
+OF.pendingPrayer = function (list, doneMap, now) {
+  now = now || Date.now();
+  const prayers = list.filter((p) => !p.noAdhan);
+  for (let i = prayers.length - 1; i >= 0; i--) {
+    const p = prayers[i];
+    if (p.date.getTime() > now) continue;
+    const windowEnd = i + 1 < prayers.length ? prayers[i + 1].date.getTime()
+      : new Date(p.date).setHours(24, 0, 0, 0);
+    if (now >= windowEnd) return null;
+    return doneMap[p.key] ? null : p;
+  }
+  return null;
 };
