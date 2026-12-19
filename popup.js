@@ -671,10 +671,31 @@ async function loadCaptures() {
 
 const _clipBtn = document.querySelector("#clipObsidian");
 if (_clipBtn) _clipBtn.addEventListener("click", async () => {
+  const form = document.querySelector("#clipForm");
+  const show = form.style.display === "none";
+  form.style.display = show ? "block" : "none";
+  if (show) {
+    document.querySelector("#clipTitle").value = (document.querySelector("#ccTitle") || {}).textContent || "";
+    document.querySelector("#clipUrl").value = (document.querySelector("#ccUrl") || {}).textContent || "";
+    const d = new Date();
+    document.querySelector("#clipDate").value = d.getFullYear() + "-" +
+      String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    document.querySelector("#clipExtra").focus();
+  }
+});
+const _clipSave = document.querySelector("#clipSave");
+if (_clipSave) _clipSave.addEventListener("click", async () => {
   const msg = document.querySelector("#captureMsg");
-  if (msg) msg.textContent = "بقرأ الصفحة وبجهّز النوت…";
+  if (msg) msg.textContent = "بقرأ الصفحة وبحفظ النوت في Soulations…";
   try {
-    const res = await chrome.runtime.sendMessage({ type: "clip-obsidian" });
-    if (msg) msg.textContent = res && res.ok ? "اتفتحت في Obsidian ✓" : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
+    const res = await chrome.runtime.sendMessage({ type: "clip-soulations", note: {
+      title: document.querySelector("#clipTitle").value,
+      date: document.querySelector("#clipDate").value,
+      category: document.querySelector("#clipCat").value,
+      extra: document.querySelector("#clipExtra").value,
+      url: document.querySelector("#clipUrl").value
+    }});
+    if (msg) msg.textContent = res && res.ok ? "اتحفظت النوت في Soulations ✓" : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
+    if (res && res.ok) document.querySelector("#clipForm").style.display = "none";
   } catch (e) { if (msg) msg.textContent = "حصلت مشكلة، جرّب تاني"; }
 });

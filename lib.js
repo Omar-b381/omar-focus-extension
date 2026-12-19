@@ -357,3 +357,69 @@ OF.prayerPhrase = function (ar, minsSince, minsToNext) {
   if (minsSince <= 60) return "مرّ على دخول وقت " + name + " أكثر من نصف ساعة. لا تؤجّلها أكثر، صلِّها الآن.";
   return "طال انتظار " + name + ". قم الآن، فالصلاة خيرٌ مما أنت فيه.";
 };
+
+/* ---------- clipper note -> Soulations (title + date + full markdown body) ---------- */
+OF.sendNoteToSoulations = async function (note) {
+  const settings = await OF.getSettings();
+  if (!settings.notionToken || !settings.notionCaptureDbId) {
+    throw new Error("اربط Notion وقاعدة Soulations من الإعدادات الأول");
+  }
+  let schema = settings.captureSchema;
+  if (!schema) {
+    const db = await OF.notionApi(settings, "/databases/" + OF.extractNotionId(settings.notionCaptureDbId));
+    const props = db.properties || {};
+    schema = { title: null, text: null, select: null, selectOptions: [], date: null, url: null };
+    Object.entries(props).forEach(([name, p]) => {
+      if (p.type === "title") schema.title = name;
+      if (p.type === "rich_text" && (!schema.text || /code|note|ملاحظة|وصف/i.test(name))) schema.text = name;
+      if (p.type === "select" && (!schema.select || /تصنيف|category/i.test(name))) {
+        schema.select = name; schema.selectOptions = ((p.select || {}).options || []).map((o) => o.name);
+      }
+      if (p.type === "date" && !schema.date) schema.date = name;
+      if (p.type === "url" && !schema.url) schema.url = name;
+    });
+    await OF.saveSettings({ captureSchema: schema });
+  }
+  const properties = {};
+  properties[schema.title] = { title: [{ text: { content: String(note.title || "نوت").slice(0, 200) } }] };
+  if (schema.date) properties[schema.date] = { date: { start: note.date || OF.dateKey() } };
+  if (schema.url && note.url) properties[schema.url] = { url: note.url };
+  const cat = OF.CAPTURE_CATEGORIES.find((c) => c.key === note.category);
+  if (schema.select && cat && schema.selectOptions.includes(cat.notion)) {
+    properties[schema.select] = { select: { name: cat.notion } };
+  }
+  const summary = [note.url, note.extra ? "ملاحظاتي: " + note.extra : ""].filter(Boolean).join("\n").slice(0, 1900);
+  if (schema.text && summary) properties[schema.text] = { rich_text: [{ text: { content: summary } }] };
+
+  // Markdown -> Notion blocks (chunked under the 2000-char rich-text limit)
+  const blocks = [];
+  const pushText = (type, text) => {
+    let rest = String(text || "");
+    while (rest.length) {
+      const chunk = rest.slice(0, 1900); rest = rest.slice(1900);
+      const b = { object: "block", type };
+      b[type] = { rich_text: [{ type: "text", text: { content: chunk } }] };
+      blocks.push(b);
+    }
+  };
+  if (note.extra) { pushText("heading_2", "ملاحظاتي"); pushText("paragraph", note.extra); }
+  if (note.url) pushText("paragraph", "المصدر: " + note.url);
+  String(note.content || "").split("\n").forEach((line) => {
+    const l = line.trim();
+    if (!l) return;
+    if (l.startsWith("### ")) pushText("heading_3", l.slice(4));
+    else if (l.startsWith("## ")) pushText("heading_2", l.slice(3));
+    else if (l.startsWith("# ")) pushText("heading_1", l.slice(2));
+    else if (l.startsWith("- ")) pushText("bulleted_list_item", l.slice(2));
+    else if (l.startsWith("> ")) pushText("quote", l.slice(2));
+    else pushText("paragraph", l);
+  });
+  const page = await OF.notionApi(settings, "/pages", { method: "POST",
+    body: { parent: { database_id: OF.extractNotionId(settings.notionCaptureDbId) },
+            properties, children: blocks.slice(0, 100) } });
+  for (let i = 100; i < blocks.length; i += 100) {
+    await OF.notionApi(settings, "/blocks/" + page.id + "/children", { method: "PATCH",
+      body: { children: blocks.slice(i, i + 100) } });
+  }
+  return page;
+};
