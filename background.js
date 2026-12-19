@@ -167,6 +167,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "reschedule-all") { await schedulePrayers(); await schedulePomodoro(); }
     if (message.type === "check-prayer-reminder") { await prayerReminderCheck(); }
     if (message.type === "test-prayer-voice") { await playVoiceFile("Asr", 1); }
+    if (message.type === "clip-obsidian") {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const result = tabs && tabs[0] ? await clipToObsidian(tabs[0]) : { ok: false, error: "مفيش صفحة نشطة" };
+      if (sendResponse) sendResponse(result);
+    }
     else if (message.type === "pomodoro-schedule" || message.type === "pomodoro-clear") await schedulePomodoro();
     else if (message.type === "play-adhan") await playAudio("adhan");
     else if (message.type === "stop-audio") await stopAudio();
@@ -204,6 +209,7 @@ function setupContextMenus() {
     chrome.contextMenus.create({ id: "of-capture-page", title: "احفظ الصفحة في Omar Capture", contexts: ["page"] });
     chrome.contextMenus.create({ id: "of-capture-link", title: "احفظ الرابط في Omar Capture", contexts: ["link"] });
     chrome.contextMenus.create({ id: "of-capture-selection", title: "احفظ النص المحدد في Omar Capture", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "of-clip-obsidian", title: "احفظ كنوت Markdown في Obsidian", contexts: ["page", "selection"] });
     OF.CAPTURE_CATEGORIES.forEach((c) => {
       chrome.contextMenus.create({ id: "of-capture-page-" + c.key, parentId: "of-capture-page",
         title: "كـ" + c.ar, contexts: ["page"] });
@@ -212,6 +218,7 @@ function setupContextMenus() {
 }
 if (chrome.contextMenus) {
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (info.menuItemId === "of-clip-obsidian" && tab) { await clipToObsidian(tab); return; }
     const catMatch = String(info.menuItemId).match(/^of-capture-page-(.+)$/);
     const category = catMatch ? catMatch[1] : "link";
     if (info.menuItemId === "of-capture-link") {
@@ -368,4 +375,54 @@ async function playVoiceFile(prayerKey, stage) {
     type: "offscreen-play", kind: "voice",
     url: chrome.runtime.getURL(file), volume: 1
   }).catch(() => null);
+}
+
+/* ---------- Obsidian Web Clipper ---------- */
+async function clipToObsidian(tab) {
+  const settings = await OF.getSettings();
+  if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/.test(tab.url)) {
+    notify("clip-fail-" + Date.now(), "مش هينفع أحفظ الصفحة دي", "افتح صفحة ويب عادية وجرّب تاني.");
+    return { ok: false, error: "صفحة غير قابلة للحفظ" };
+  }
+  let data;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["clipper.js"] });
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id }, func: () => window.__ofExtract && window.__ofExtract()
+    });
+    data = results && results[0] && results[0].result;
+  } catch (e) { data = null; }
+  if (!data) {
+    notify("clip-fail-" + Date.now(), "معرفتش أقرأ الصفحة", "جرّب تحدّث الصفحة وبعدين احفظها تاني.");
+    return { ok: false, error: "تعذّرت قراءة الصفحة" };
+  }
+  const today = OF.dateKey();
+  const safeTitle = (data.title || "نوت محفوظة").replace(/[\\/:*?"<>|#^\[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90) || "نوت محفوظة";
+  const fm = ["---",
+    'title: "' + safeTitle.replace(/"/g, "'") + '"',
+    "source: " + data.url,
+    data.author ? 'author: "' + data.author.replace(/"/g, "'") + '"' : null,
+    data.published ? "published: " + data.published.slice(0, 10) : null,
+    "created: " + today,
+    "tags: [clippings]",
+    "---"].filter(Boolean).join("\n");
+  let content = fm + "\n\n# " + safeTitle + "\n\n";
+  if (data.description) content += "> " + data.description + "\n\n";
+  if (data.selection) content += "## النص المحدد\n\n> " + data.selection + "\n\n";
+  content += data.body || "";
+  let truncated = false;
+  if (content.length > 24000) {
+    content = content.slice(0, 24000) + "\n\n> …اتقص باقي المحتوى لطوله. الأصل: " + data.url;
+    truncated = true;
+  }
+  const folder = String(settings.obsidianFolder || "Clippings").replace(/^\/+|\/+$/g, "");
+  const file = (folder ? folder + "/" : "") + safeTitle;
+  const params = new URLSearchParams();
+  if (settings.obsidianVault) params.set("vault", settings.obsidianVault);
+  params.set("file", file);
+  params.set("content", content);
+  await chrome.tabs.create({ url: "obsidian://new?" + params.toString() });
+  notify("clip-ok-" + Date.now(), "اتحفظت في Obsidian ✓",
+    safeTitle + (truncated ? " (المحتوى طويل، اتقص آخره)" : ""));
+  return { ok: true, title: safeTitle, truncated };
 }

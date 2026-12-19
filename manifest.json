@@ -45,9 +45,10 @@
     "contextMenus",
     "sidePanel",
     "tabs",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
-  "version": "2.3.2",
+  "version": "2.4.0",
   "side_panel": {
     "default_path": "popup.html"
   },

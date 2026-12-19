@@ -42,6 +42,8 @@ async function load() {
   $("#pomodoroNotify").checked = settings.pomodoroNotify;
   $("#captureToNotion").checked = settings.captureToNotion;
   $("#notionCaptureDbId").value = settings.notionCaptureDbId || "";
+  $("#obsidianVault").value = settings.obsidianVault || "";
+  $("#obsidianFolder").value = settings.obsidianFolder || "Clippings";
   $("#reviewNotify").checked = settings.reviewNotify;
   $("#dailyReviewTime").value = settings.dailyReviewTime;
   $("#autoStartBreak").checked = settings.autoStartBreak;
@@ -74,6 +76,8 @@ function collect() {
     pomodoroNotify: $("#pomodoroNotify").checked,
     captureToNotion: $("#captureToNotion").checked,
     notionCaptureDbId: OF.extractNotionId($("#notionCaptureDbId").value),
+    obsidianVault: $("#obsidianVault").value.trim(),
+    obsidianFolder: $("#obsidianFolder").value.trim() || "Clippings",
     reviewNotify: $("#reviewNotify").checked,
     dailyReviewTime: $("#dailyReviewTime").value.trim() || "21:00",
     autoStartBreak: $("#autoStartBreak").checked,

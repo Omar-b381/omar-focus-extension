@@ -19,6 +19,8 @@
     todoistToken: "",
     captureToNotion: true,
     notionCaptureDbId: "",
+    obsidianVault: "",
+    obsidianFolder: "Clippings",
     captureSchema: null,
     reviewNotify: true,
     dailyReviewTime: "21:00",

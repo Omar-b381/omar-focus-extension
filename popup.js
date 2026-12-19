@@ -668,3 +668,13 @@ async function loadCaptures() {
   renderCaptureCats(); renderCaptures(); renderReviewCard();
   await loadCurrentTab();
 }
+
+const _clipBtn = document.querySelector("#clipObsidian");
+if (_clipBtn) _clipBtn.addEventListener("click", async () => {
+  const msg = document.querySelector("#captureMsg");
+  if (msg) msg.textContent = "بقرأ الصفحة وبجهّز النوت…";
+  try {
+    const res = await chrome.runtime.sendMessage({ type: "clip-obsidian" });
+    if (msg) msg.textContent = res && res.ok ? "اتفتحت في Obsidian ✓" : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
+  } catch (e) { if (msg) msg.textContent = "حصلت مشكلة، جرّب تاني"; }
+});
