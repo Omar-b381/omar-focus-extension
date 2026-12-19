@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Omar Focus</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+<header class="top">
+  <div class="brand">Omar <span>Focus</span></div>
+  <div style="display:flex;gap:6px">
+    <button class="icon-btn" id="openSidePanel" title="ثبّت الإضافة جنبك">ثبّتها جنبك</button>
+    <button class="icon-btn" id="openOptions" title="الإعدادات">الإعدادات</button>
+  </div>
+</header>
+
+<div class="next-prayer" id="nextPrayerBar">
+  <div>
+    <div class="np-name" id="npName">الصلاة القادمة…</div>
+    <div class="np-sub" id="npSub"></div>
+  </div>
+  <div class="np-time" id="npTime">--:--</div>
+</div>
+
+<main>
+  <section class="tab-page active" id="tab-now">
+    <div class="focus-task-label">مهمة واحدة بس دلوقتي</div>
+    <div class="focus-task empty" id="focusTask">اختر مهمة من تبويب «مهام»</div>
+
+    <div class="ring-wrap">
+      <div class="ring" id="ring">
+        <svg width="196" height="196" viewBox="0 0 196 196">
+          <circle class="ring-bg" cx="98" cy="98" r="88" fill="none" stroke-width="12"></circle>
+          <circle class="ring-fg" id="ringFg" cx="98" cy="98" r="88" fill="none" stroke-width="12"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="timer" id="timer">25:00</div>
+          <div class="mode" id="modeLabel">تركيز</div>
+          <div class="anchors" id="anchors"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chips" id="presetChips">
+      <button class="chip" data-min="10">10</button>
+      <button class="chip active" data-min="25">25</button>
+      <button class="chip" data-min="50">50</button>
+      <button class="chip" data-min="5" data-mode="break">راحة 5</button>
+    </div>
+
+    <button class="big-btn" id="startPause">ابدأ</button>
+    <div class="row-btns">
+      <button class="ghost-btn" id="resetTimer">تصفير</button>
+      <button class="ghost-btn" id="finishTask">خلّصت المهمة</button>
+    </div>
+    <div class="sessions" id="sessionsNote"></div>
+    <div id="reviewCard"></div>
+    <div class="msg" id="nowMsg"></div>
+  </section>
+
+  <section class="tab-page" id="tab-tasks">
+    <form class="add-row" id="addForm">
+      <input type="text" id="newTask" placeholder="مهمة جديدة… اكتب واضغط +" autocomplete="off">
+      <select id="taskSource" title="تتحفظ فين؟">
+        <option value="local">محلي</option>
+        <option value="todoist">Todoist</option>
+        <option value="notion">Notion</option>
+      </select>
+      <button class="add-btn" type="submit" title="إضافة">+</button>
+    </form>
+    <div class="sync-row">
+      <button id="syncTodoist">مزامنة Todoist</button>
+      <button id="syncNotion">مزامنة Notion</button>
+    </div>
+    <div class="msg" id="tasksMsg"></div>
+    <div id="taskList"></div>
+  </section>
+
+
+  <section class="tab-page" id="tab-capture">
+    <div class="capture-current" id="captureCurrent">
+      <div class="cc-label">الصفحة اللي أنت عليها دلوقتي</div>
+      <div class="cc-title" id="ccTitle">…</div>
+      <div class="cc-url" id="ccUrl" dir="ltr"></div>
+    </div>
+    <div class="chips wrap" id="captureCats"></div>
+    <input type="text" id="captureNote" class="text-input" placeholder="ليه حفظته؟ سطر واحد يكفي…" autocomplete="off">
+    <div class="add-row" style="margin-top:8px">
+      <select id="captureRemind" title="فكّرني">
+        <option value="1">فكّرني بكرة</option>
+        <option value="3">بعد 3 أيام</option>
+        <option value="7">الأسبوع الجاي</option>
+        <option value="0">من غير تذكير</option>
+      </select>
+      <button class="big-btn" id="saveCapture" style="flex:1;padding:12px">احفظها ومتنسهاش</button>
+    </div>
+    <details class="manual-add">
+      <summary>أو ضيف فكرة / رابط يدويًا</summary>
+      <input type="text" id="manualTitle" class="text-input" placeholder="العنوان أو الفكرة" autocomplete="off">
+      <input type="text" id="manualUrl" class="text-input" placeholder="الرابط (اختياري)" dir="ltr" autocomplete="off">
+      <button class="ghost-btn" id="saveManual" style="width:100%">حفظ يدوي</button>
+    </details>
+    <div class="msg" id="captureMsg"></div>
+    <input type="text" id="captureSearch" class="text-input" placeholder="دوّر في اللي حفظته…" autocomplete="off">
+    <div class="chips wrap" id="captureFilters">
+      <button class="chip active" data-filter="inbox">لسه ما اتراجعش</button>
+      <button class="chip" data-filter="all">الكل</button>
+      <button class="chip" data-filter="reviewed">اتراچع</button>
+      <button class="chip" data-filter="archived">أرشيف</button>
+    </div>
+    <div id="captureList"></div>
+    <div class="row-btns">
+      <button class="ghost-btn" id="exportCaptures">تصدير CSV</button>
+      <button class="ghost-btn" id="reviewOldest">راجع الأقدم</button>
+    </div>
+  </section>
+
+  <section class="tab-page" id="tab-prayer">
+    <div class="hijri" id="hijri"></div>
+    <div id="prayerList"><div class="empty-note">بجيب أوقات الصلاة…</div></div>
+    <div class="row-btns">
+      <button class="ghost-btn" id="testAdhan">تجربة الأذان</button>
+      <button class="ghost-btn" id="stopAdhan">إيقاف الصوت</button>
+    </div>
+    <div class="msg" id="prayerMsg"></div>
+  </section>
+
+  <section class="tab-page" id="tab-azkar">
+    <div class="azkar-switch" id="azkarSwitch">
+      <button data-period="morning">الصباح</button>
+      <button data-period="evening">المساء</button>
+      <button data-period="afterPrayer">بعد الصلاة</button>
+    </div>
+    <div class="progress-note" id="azkarProgress"></div>
+    <div id="azkarList"></div>
+    <button class="ghost-btn" id="resetAzkar" style="width:100%">تصفير عدّادات اليوم</button>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="now" class="active">الآن</button>
+  <button data-tab="tasks">مهام</button>
+  <button data-tab="capture">التقاط <span class="tab-badge" id="captureBadge"></span></button>
+  <button data-tab="prayer">صلاة</button>
+  <button data-tab="azkar">أذكار</button>
+</nav>
+
+<script src="lib.js"></script>
+<script src="azkar.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

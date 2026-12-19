@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Omar Focus — النهاردة</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="dashboard">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">
+    <div>
+      <div class="dash-clock" id="clock">--:--</div>
+      <div class="dash-date" id="dateLine"></div>
+    </div>
+    <div style="text-align:left">
+      <div class="brand">Omar <span>Focus</span></div>
+      <div class="dash-date" id="nextPrayerLine"></div>
+    </div>
+  </div>
+  <div id="blockedNote"></div>
+
+  <div class="dash-grid">
+    <div class="dash-card">
+      <h3>مهمة واحدة بس دلوقتي</h3>
+      <div class="dash-big" id="focusTask">…</div>
+      <div class="dash-timer" id="timer">25:00</div>
+      <div class="dash-date" id="timerMode"></div>
+      <button class="big-btn" id="startPause">ابدأ التركيز</button>
+      <div class="dash-actions">
+        <button id="preset10">10 دقايق</button>
+        <button id="preset25">25 دقيقة</button>
+        <button id="preset50">50 دقيقة</button>
+      </div>
+    </div>
+
+    <div class="dash-card">
+      <h3>مهام النهاردة — 3 بس</h3>
+      <div id="topTasks"></div>
+    </div>
+
+    <div class="dash-card" id="captureCard">
+      <h3>محفوظ ومستني مراجعة — متنساش</h3>
+      <div id="captureReview"></div>
+    </div>
+
+    <div class="dash-card">
+      <h3>الصلاة والأذكار</h3>
+      <div id="prayerList"></div>
+      <div class="dash-actions">
+        <button id="openAzkar" class="primary">أذكار الصباح والمساء</button>
+        <button id="openOptions">الإعدادات</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="lib.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

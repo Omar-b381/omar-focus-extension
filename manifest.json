@@ -1,0 +1,73 @@
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "Omar Focus"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; media-src https: data: blob:; connect-src https:;"
+  },
+  "default_locale": "ar",
+  "description": "بومودورو ومهام Notion وTodoist والتقاط روابط وأفكار بمراجعة ضد النسيان + أوقات الصلاة والأذان والأذكار.",
+  "host_permissions": [
+    "https://api.aladhan.com/*",
+    "https://api.notion.com/*",
+    "https://api.todoist.com/*",
+    "https://www.islamcan.com/*",
+    "https://islamcan.com/*",
+    "https://omar-focus-updates.vercel.app/*"
+  ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "name": "Omar Focus — تركيز وصلاة",
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "options_page": "options.html",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "offscreen",
+    "contextMenus",
+    "sidePanel",
+    "tabs",
+    "activeTab"
+  ],
+  "version": "2.1.0",
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "chrome_url_overrides": {
+    "newtab": "dashboard.html"
+  },
+  "commands": {
+    "capture-page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "احفظ الصفحة الحالية في Omar Capture"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+F",
+        "mac": "Command+Shift+F"
+      },
+      "description": "افتح Omar Focus"
+    }
+  }
+}

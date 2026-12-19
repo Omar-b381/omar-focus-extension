@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إعدادات Omar Focus</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="options">
+  <h1>إعدادات Omar Focus</h1>
+  <div class="sub">كل حاجة بتتحفظ محليًا في متصفحك بس. التوكنات لا تتبعت لأي مكان غير Notion وTodoist نفسهم، ومتشاركهاش مع حد ولا تحطها في أي شات.</div>
+
+  <div class="card">
+    <h2>الصلاة والأذان</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="city">المدينة (بالإنجليزي)</label>
+        <input type="text" id="city" placeholder="Cairo">
+        <div class="hint">أمثلة: Cairo / Tanta / Giza / Alexandria</div>
+      </div>
+      <div class="field">
+        <label for="country">الدولة (بالإنجليزي)</label>
+        <input type="text" id="country" placeholder="Egypt">
+      </div>
+    </div>
+    <div class="field">
+      <label for="method">طريقة الحساب</label>
+      <select id="method">
+        <option value="5">الهيئة المصرية العامة للمساحة (مصر)</option>
+        <option value="4">أم القرى (السعودية)</option>
+        <option value="3">رابطة العالم الإسلامي</option>
+        <option value="2">أمريكا الشمالية ISNA</option>
+        <option value="13">تركيا</option>
+        <option value="1">كراتشي</option>
+      </select>
+      <div class="hint">أوقات الصلاة من خدمة Aladhan. لو وقت اختلف دقيقة عن مسجدك، دي فروق طريقة حساب معروفة.</div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="prayerNotify"> إشعار عند دخول وقت الصلاة</label>
+    <label class="toggle"><input type="checkbox" id="adhanEnabled"> تشغيل الأذان صوتيًا</label>
+    <div class="field">
+      <label for="adhanChoice">صوت الأذان</label>
+      <select id="adhanChoice">
+        <option value="https://www.islamcan.com/audio/adhan/azan1.mp3">أذان الحرم المكي</option>
+        <option value="https://www.islamcan.com/audio/adhan/azan2.mp3">أذان 2</option>
+        <option value="https://www.islamcan.com/audio/adhan/azan3.mp3">أذان 3</option>
+        <option value="https://www.islamcan.com/audio/adhan/azan5.mp3">أذان 5</option>
+        <option value="custom">رابط MP3 من عندي…</option>
+        <option value="">تنبيه صوتي هادئ بس (من غير أذان)</option>
+      </select>
+    </div>
+    <div class="field" id="customAdhanField" style="display:none">
+      <label for="adhanUrl">رابط ملف الأذان MP3</label>
+      <input type="text" id="adhanUrl" placeholder="https://…/adhan.mp3" dir="ltr">
+      <div class="hint">لازم يكون رابط مباشر لملف صوت، مش صفحة يوتيوب.</div>
+    </div>
+    <div class="field">
+      <label for="adhanVolume">مستوى الصوت</label>
+      <input type="number" id="adhanVolume" min="0" max="1" step="0.1">
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" id="testAdhan">تجربة الأذان</button>
+      <button class="btn secondary" id="stopAdhan">إيقاف الصوت</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Todoist — مهام التنفيذ اليومي</h2>
+    <div class="field">
+      <label for="todoistToken">Todoist API Token</label>
+      <input type="password" id="todoistToken" dir="ltr" autocomplete="off" placeholder="الصقه هنا بس، مش في أي شات">
+      <div class="hint">هاته من Todoist: الإعدادات ← Integrations ← Developer ← API token.
+      <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noreferrer">افتح الصفحة</a></div>
+    </div>
+    <div class="btn-row"><button class="btn secondary" id="testTodoist">اختبار الاتصال</button></div>
+    <div class="msg" id="todoistMsg" style="text-align:right"></div>
+  </div>
+
+  <div class="card">
+    <h2>Notion — قاعدة بيانات المهام</h2>
+    <div class="field">
+      <label for="notionToken">Notion Integration Token</label>
+      <input type="password" id="notionToken" dir="ltr" autocomplete="off" placeholder="ntn_… أو secret_…">
+      <div class="hint">اعمل Integration داخلي من
+      <a href="https://www.notion.so/my-integrations" target="_blank" rel="noreferrer">notion.so/my-integrations</a>،
+      وبعدين افتح قاعدة بيانات المهام في Notion واعملها Share / Invite لنفس الـIntegration، وإلا مش هتشوفها.</div>
+    </div>
+    <div class="field">
+      <label for="notionDbId">Database ID أو رابط قاعدة البيانات</label>
+      <input type="text" id="notionDbId" dir="ltr" placeholder="الصق رابط القاعدة أو الـID">
+      <div class="hint">الإضافة بتتعرف تلقائيًا على عمود العنوان وعمود الحالة أو الـCheckbox. لو غيّرت القاعدة، دوس «إعادة اكتشاف الأعمدة».</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" id="testNotion">اختبار الاتصال واكتشاف الأعمدة</button>
+    </div>
+    <div class="msg" id="notionMsg" style="text-align:right"></div>
+  </div>
+
+  <div class="card">
+    <h2>البومودورو</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="focusMin">تركيز (دقائق)</label>
+        <input type="number" id="focusMin" min="1" max="180">
+      </div>
+      <div class="field">
+        <label for="breakMin">راحة (دقائق)</label>
+        <input type="number" id="breakMin" min="1" max="60">
+      </div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="pomodoroNotify"> إشعار وصوت عند انتهاء الجلسة</label>
+  </div>
+
+
+  <div class="card">
+    <h2>Omar Capture — احفظ ومتنساش</h2>
+    <div class="hint" style="margin-bottom:12px;line-height:1.9">
+      طرق الحفظ: زر يمين على أي صفحة أو رابط أو نص محدد ← «احفظ في Omar Capture»،
+      أو اختصار <b>Ctrl+Shift+K</b>، أو من تبويب «التقاط» في الإضافة.
+      وكل اللي حفظته بيظهر لك تاني في المراجعة اليومية وصفحة التبويب الجديد لحد ما تراجعه.
+    </div>
+    <label class="toggle"><input type="checkbox" id="captureToNotion"> ابعت نسخة من كل التقاط لقاعدة Notion (Soulations)</label>
+    <div class="field">
+      <label for="notionCaptureDbId">رابط قاعدة الالتقاط في Notion</label>
+      <input type="text" id="notionCaptureDbId" dir="ltr">
+      <div class="hint">الافتراضي قاعدة Soulations بتاعتك. لازم تعملها Share مع Integration باسم omar-focus زي ما عملت مع Daily: بالظبط، وإلا الحفظ هيبقى محلي بس.</div>
+    </div>
+    <div class="btn-row"><button class="btn secondary" id="testCaptureNotion">اختبار اتصال Soulations</button></div>
+    <div class="msg" id="captureNotionMsg" style="text-align:right"></div>
+    <label class="toggle"><input type="checkbox" id="reviewNotify"> تذكير مراجعة يومي باللي حفظته ولسه ما اتراجعش</label>
+    <div class="field">
+      <label for="dailyReviewTime">وقت المراجعة اليومية</label>
+      <input type="text" id="dailyReviewTime" dir="ltr" placeholder="21:00">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>تركيز أعمق</h2>
+    <label class="toggle"><input type="checkbox" id="autoStartBreak"> ابدأ الراحة تلقائيًا بعد جلسة التركيز</label>
+    <label class="toggle"><input type="checkbox" id="focusBlocker"> احجب مواقع التشتيت أثناء جلسة التركيز بس</label>
+    <div class="field">
+      <label for="blockSites">المواقع المحجوبة وقت التركيز (افصل بفاصلة)</label>
+      <input type="text" id="blockSites" dir="ltr">
+      <div class="hint">الحجب بيشتغل بس وانت في جلسة تركيز شغالة، وبيوديك لصفحة Omar Focus بدل الموقع.</div>
+    </div>
+    <div class="field">
+      <label for="prePrayerMin">تنبيه قبل الصلاة (دقائق، 0 = إيقاف)</label>
+      <input type="number" id="prePrayerMin" min="0" max="60">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>نسخة احتياطية</h2>
+    <div class="hint" style="margin-bottom:12px;line-height:1.9">صدّر مهامك والتقاطاتك وإعداداتك في ملف JSON (من غير التوكنات)، أو استورد نسخة قديمة.</div>
+    <div class="btn-row">
+      <button class="btn secondary" id="exportBackup">تصدير نسخة احتياطية</button>
+      <button class="btn secondary" id="importBackupBtn">استيراد نسخة</button>
+      <input type="file" id="importBackup" accept="application/json" style="display:none">
+    </div>
+    <div class="msg" id="backupMsg" style="text-align:right"></div>
+  </div>
+
+
+  <div class="card">
+    <h2>التحديثات</h2>
+    <div class="hint" style="margin-bottom:12px;line-height:1.9">الإضافة بتفحص مركز التحديثات يوميًا، ولو في نسخة جديدة هيوصلك إشعار تدوس عليه للتنزيل.</div>
+    <label class="toggle"><input type="checkbox" id="updateNotify"> نبّهني لما تنزل نسخة جديدة</label>
+    <div class="field">
+      <label for="updateHubUrl">رابط مركز التحديثات</label>
+      <input type="text" id="updateHubUrl" dir="ltr" placeholder="https://…">
+    </div>
+    <div class="btn-row"><button class="btn secondary" id="checkUpdateNow">افحص التحديثات دلوقتي</button></div>
+    <div class="msg" id="updateMsg" style="text-align:right"></div>
+  </div>
+
+  <button class="btn" id="save" style="width:100%;padding:16px;font-size:17px">حفظ الإعدادات</button>
+  <div class="msg" id="saveMsg"></div>
+</div>
+<script src="lib.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

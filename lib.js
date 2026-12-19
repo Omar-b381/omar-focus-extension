@@ -1,0 +1,313 @@
+// Omar Focus — shared library (popup, options, background service worker)
+(function (global) {
+  "use strict";
+
+  const DEFAULT_SETTINGS = {
+    city: "Cairo",
+    country: "Egypt",
+    method: 5, // Egyptian General Authority of Survey
+    prayerNotify: true,
+    adhanEnabled: true,
+    adhanUrl: "https://www.islamcan.com/audio/adhan/azan1.mp3",
+    adhanVolume: 0.9,
+    pomodoroNotify: true,
+    focusMin: 25,
+    breakMin: 5,
+    notionToken: "",
+    notionDbId: "",
+    notionSchema: null,
+    todoistToken: "",
+    captureToNotion: true,
+    notionCaptureDbId: "2c481245515281759427f8a2ea335e1f", // Soulations
+    captureSchema: null,
+    reviewNotify: true,
+    dailyReviewTime: "21:00",
+    updateHubUrl: "https://omar-focus-updates.vercel.app",
+    updateNotify: true,
+    prePrayerMin: 10,
+    autoStartBreak: false,
+    focusBlocker: false,
+    blockSites: "facebook.com, youtube.com, instagram.com, x.com, tiktok.com"
+  };
+
+  const CAPTURE_CATEGORIES = [
+    { key: "idea", ar: "فكرة", notion: "للمراجعة" },
+    { key: "client", ar: "عميل", notion: "شغل وعملاء" },
+    { key: "content", ar: "محتوى", notion: "Prompts" },
+    { key: "learn", ar: "تعلّم", notion: "روابط وأدوات" },
+    { key: "link", ar: "رابط", notion: "روابط وأدوات" },
+    { key: "personal", ar: "شخصي", notion: "شخصي" }
+  ];
+
+  const PRAYERS = [
+    { key: "Fajr", ar: "الفجر" },
+    { key: "Sunrise", ar: "الشروق", noAdhan: true },
+    { key: "Dhuhr", ar: "الظهر" },
+    { key: "Asr", ar: "العصر" },
+    { key: "Maghrib", ar: "المغرب" },
+    { key: "Isha", ar: "العشاء" }
+  ];
+
+  const hasChrome = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
+
+  const store = {
+    async get(keys) {
+      if (hasChrome) return chrome.storage.local.get(keys);
+      const out = {};
+      (Array.isArray(keys) ? keys : [keys]).forEach((k) => {
+        try { out[k] = JSON.parse(localStorage.getItem("of_" + k)); } catch (e) { out[k] = undefined; }
+      });
+      return out;
+    },
+    async set(obj) {
+      if (hasChrome) return chrome.storage.local.set(obj);
+      Object.entries(obj).forEach(([k, v]) => localStorage.setItem("of_" + k, JSON.stringify(v)));
+    }
+  };
+
+  async function getSettings() {
+    const { settings } = await store.get(["settings"]);
+    return Object.assign({}, DEFAULT_SETTINGS, settings || {});
+  }
+  async function saveSettings(patch) {
+    const next = Object.assign(await getSettings(), patch);
+    await store.set({ settings: next });
+    return next;
+  }
+
+  function dateKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function aladhanDate(d) {
+    return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear();
+  }
+
+  // "05:12 (EET)" -> Date today at 05:12 local
+  function timingToDate(timing, baseDate) {
+    const m = String(timing || "").match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const d = new Date(baseDate || new Date());
+    d.setHours(parseInt(m[1], 10), parseInt(m[2], 10), 0, 0);
+    return d;
+  }
+  function fmtTime(d) {
+    if (!d) return "--:--";
+    let h = d.getHours();
+    const suffix = h >= 12 ? "م" : "ص";
+    h = h % 12 || 12;
+    return h + ":" + String(d.getMinutes()).padStart(2, "0") + " " + suffix;
+  }
+  function fmtCountdown(ms) {
+    if (ms < 0) ms = 0;
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (h > 0) return h + " ساعة و" + m + " دقيقة";
+    if (m > 0) return m + " دقيقة و" + sec + " ثانية";
+    return sec + " ثانية";
+  }
+
+  async function fetchPrayerDay(settings, dateObj) {
+    const url = "https://api.aladhan.com/v1/timingsByCity/" + aladhanDate(dateObj) +
+      "?city=" + encodeURIComponent(settings.city) +
+      "&country=" + encodeURIComponent(settings.country) +
+      "&method=" + encodeURIComponent(settings.method);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Aladhan HTTP " + res.status);
+    const json = await res.json();
+    if (!json.data || !json.data.timings) throw new Error("رد غير متوقع من خدمة أوقات الصلاة");
+    return {
+      dateKey: dateKey(dateObj),
+      timings: json.data.timings,
+      hijri: json.data.date && json.data.date.hijri
+        ? json.data.date.hijri.day + " " + json.data.date.hijri.month.ar + " " + json.data.date.hijri.year + " هـ"
+        : "",
+      city: settings.city, country: settings.country, method: settings.method
+    };
+  }
+
+  // Returns {today, tomorrowFajr(Date), list:[{key,ar,date,noAdhan}], next:{...}|null}
+  async function getPrayerInfo(settings, force) {
+    const now = new Date();
+    const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+    const { prayerCache } = await store.get(["prayerCache"]);
+    let cache = prayerCache;
+    const fresh = cache && cache.today && cache.today.dateKey === dateKey(now) &&
+      cache.today.city === settings.city && cache.today.country === settings.country &&
+      Number(cache.today.method) === Number(settings.method);
+    if (!fresh || force) {
+      const today = await fetchPrayerDay(settings, now);
+      let tomorrowDay = null;
+      try { tomorrowDay = await fetchPrayerDay(settings, tomorrow); } catch (e) { /* fajr tomorrow optional */ }
+      cache = { today, tomorrow: tomorrowDay };
+      await store.set({ prayerCache: cache });
+    }
+    const list = PRAYERS.map((p) => ({
+      key: p.key, ar: p.ar, noAdhan: !!p.noAdhan,
+      date: timingToDate(cache.today.timings[p.key], now)
+    })).filter((p) => p.date);
+    let next = list.find((p) => !p.noAdhan && p.date > now) || null;
+    if (!next && cache.tomorrow) {
+      const fajr = timingToDate(cache.tomorrow.timings.Fajr, tomorrow);
+      if (fajr) next = { key: "Fajr", ar: "الفجر", date: fajr, tomorrow: true };
+    }
+    return { today: cache.today, list, next };
+  }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function extractNotionId(text) {
+    const m = String(text || "").replace(/-/g, "").match(/[0-9a-fA-F]{32}/);
+    return m ? m[0].toLowerCase() : String(text || "").trim();
+  }
+
+  /* ---------- Omar Capture: save it, then actually resurface it ---------- */
+  function normalizeUrl(url) {
+    try {
+      const u = new URL(url);
+      ["utm_source","utm_medium","utm_campaign","utm_term","utm_content","fbclid","gclid","ref","source"]
+        .forEach((k) => u.searchParams.delete(k));
+      u.hash = "";
+      if (u.pathname.length > 1 && u.pathname.endsWith("/")) u.pathname = u.pathname.slice(0, -1);
+      return u.toString().toLowerCase();
+    } catch (e) { return String(url || "").trim().toLowerCase(); }
+  }
+  function domainOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  }
+  async function getCaptures() {
+    const { captures } = await store.get(["captures"]);
+    return captures || [];
+  }
+  // Returns {capture, duplicate:boolean}
+  async function addCapture(input) {
+    const captures = await getCaptures();
+    const norm = normalizeUrl(input.url || "");
+    const existing = norm ? captures.find((c) => c.status !== "archived" && normalizeUrl(c.url) === norm) : null;
+    if (existing) {
+      if (input.note && !existing.note) existing.note = input.note;
+      if (input.selection && !existing.selection) existing.selection = input.selection;
+      existing.updatedAt = Date.now();
+      await store.set({ captures });
+      return { capture: existing, duplicate: true };
+    }
+    const capture = {
+      id: uid(),
+      title: (input.title || input.url || "بدون عنوان").slice(0, 300),
+      url: input.url || "",
+      note: input.note || "",
+      selection: (input.selection || "").slice(0, 2000),
+      category: input.category || "link",
+      status: "inbox", // inbox = saved, not reviewed yet
+      createdAt: Date.now(), updatedAt: Date.now(),
+      remindAt: input.remindAt || null,
+      openCount: 0, lastOpenedAt: null, reviewedAt: null,
+      notionId: null, source: input.source || "popup"
+    };
+    captures.unshift(capture);
+    await store.set({ captures });
+    return { capture, duplicate: false };
+  }
+  async function updateCapture(id, patch) {
+    const captures = await getCaptures();
+    const c = captures.find((x) => x.id === id);
+    if (!c) return null;
+    Object.assign(c, patch, { updatedAt: Date.now() });
+    await store.set({ captures });
+    return c;
+  }
+  function unreviewed(captures) { return (captures || []).filter((c) => c.status === "inbox"); }
+  function ageAr(ts) {
+    const days = Math.floor((Date.now() - ts) / 86400000);
+    if (days <= 0) return "النهاردة";
+    if (days === 1) return "من يوم";
+    if (days === 2) return "من يومين";
+    if (days < 30) return "من " + days + " أيام";
+    return "من " + Math.floor(days / 30) + " شهر";
+  }
+
+  async function notionApi(settings, path, opts) {
+    opts = opts || {};
+    const res = await fetch("https://api.notion.com/v1" + path, {
+      method: opts.method || "GET",
+      headers: { "Authorization": "Bearer " + settings.notionToken,
+                 "Notion-Version": "2022-06-28", "Content-Type": "application/json" },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error("Notion: " + ((json && json.message) || ("HTTP " + res.status)));
+    return json;
+  }
+  // Send a capture to the Soulations-style database (Idea / code / التصنيف / Date),
+  // detecting property names so another database shape still works.
+  async function sendCaptureToNotion(capture) {
+    const settings = await getSettings();
+    if (!settings.captureToNotion || !settings.notionToken || !settings.notionCaptureDbId) return null;
+    let schema = settings.captureSchema;
+    if (!schema) {
+      const db = await notionApi(settings, "/databases/" + extractNotionId(settings.notionCaptureDbId));
+      const props = db.properties || {};
+      schema = { title: null, text: null, select: null, selectOptions: [], date: null, url: null };
+      Object.entries(props).forEach(([name, p]) => {
+        if (p.type === "title") schema.title = name;
+        if (p.type === "rich_text" && (!schema.text || /code|note|ملاحظة|وصف/i.test(name))) schema.text = name;
+        if (p.type === "select" && (!schema.select || /تصنيف|category/i.test(name))) {
+          schema.select = name;
+          schema.selectOptions = ((p.select || {}).options || []).map((o) => o.name);
+        }
+        if (p.type === "date" && !schema.date) schema.date = name;
+        if (p.type === "url" && !schema.url) schema.url = name;
+      });
+      if (!schema.title) throw new Error("قاعدة الالتقاط في Notion مفيهاش عمود عنوان");
+      await saveSettings({ captureSchema: schema });
+    }
+    const cat = CAPTURE_CATEGORIES.find((c) => c.key === capture.category);
+    const properties = {};
+    properties[schema.title] = { title: [{ text: { content: capture.title.slice(0, 200) } }] };
+    const bodyText = [capture.url, capture.note ? "ليه حفظته: " + capture.note : "", capture.selection]
+      .filter(Boolean).join("\n").slice(0, 1900);
+    if (schema.text && bodyText) properties[schema.text] = { rich_text: [{ text: { content: bodyText } }] };
+    if (schema.url && capture.url) properties[schema.url] = { url: capture.url };
+    if (schema.select && cat && schema.selectOptions.includes(cat.notion)) {
+      properties[schema.select] = { select: { name: cat.notion } };
+    }
+    if (schema.date) properties[schema.date] = { date: { start: dateKey() } };
+    const page = await notionApi(settings, "/pages", { method: "POST",
+      body: { parent: { database_id: extractNotionId(settings.notionCaptureDbId) }, properties } });
+    if (page && page.id) await updateCapture(capture.id, { notionId: page.id });
+    return page;
+  }
+
+  const CITY_AR = { cairo: "القاهرة", tanta: "طنطا", giza: "الجيزة", alexandria: "الإسكندرية",
+                    mansoura: "المنصورة", "el-mahalla el-kubra": "المحلة الكبرى", zagazig: "الزقازيق" };
+  function cityAr(city) { return CITY_AR[String(city || "").trim().toLowerCase()] || city; }
+
+  global.OF = {
+    DEFAULT_SETTINGS, PRAYERS, store, getSettings, saveSettings, cityAr,
+    dateKey, timingToDate, fmtTime, fmtCountdown, getPrayerInfo,
+    fetchPrayerDay, uid, extractNotionId, hasChrome,
+    CAPTURE_CATEGORIES, normalizeUrl, domainOf, getCaptures, addCapture,
+    updateCapture, unreviewed, ageAr, sendCaptureToNotion, notionApi
+  };
+})(typeof self !== "undefined" ? self : window);
+
+/* ---------- update hub (free route: notify + one-click download) ---------- */
+OF.compareVersions = function (a, b) {
+  const pa = String(a || "0").split(".").map(Number);
+  const pb = String(b || "0").split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+};
+OF.checkUpdateHub = async function (hubUrl) {
+  const base = String(hubUrl || "").replace(/\/+$/, "");
+  if (!base) return null;
+  const res = await fetch(base + "/version.json", { cache: "no-store" });
+  if (!res.ok) throw new Error("مركز التحديثات رد بـ" + res.status);
+  const info = await res.json();
+  const current = (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest)
+    ? chrome.runtime.getManifest().version : "0";
+  return { current, latest: info.latestVersion, notes: info.notes || "",
+    downloadUrl: info.download ? new URL(info.download, base + "/").href : base,
+    hasUpdate: OF.compareVersions(info.latestVersion, current) > 0 };
+};
