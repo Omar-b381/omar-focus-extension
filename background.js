@@ -167,7 +167,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "reschedule-all") { await schedulePrayers(); await schedulePomodoro(); }
     if (message.type === "check-prayer-reminder") { await prayerReminderCheck(); }
     if (message.type === "test-prayer-voice") { await playVoiceFile("Asr", 1); }
-    if (message.type === "clip-soulations") {
+    if (message.type === "clip-metadata") {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const data = tabs && tabs[0] ? await extractPage(tabs[0]) : null;
+      if (sendResponse) sendResponse(data ? { ok: true, title: data.title, url: data.url,
+        author: data.author || "", published: (data.published || "").slice(0, 10) } : { ok: false });
+    }
+    else if (message.type === "clip-soulations") {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const result = tabs && tabs[0] ? await clipToSoulations(tabs[0], message.note || {})
         : { ok: false, error: "مفيش صفحة نشطة" };
@@ -379,20 +385,22 @@ async function playVoiceFile(prayerKey, stage) {
 }
 
 /* ---------- Obsidian Web Clipper ---------- */
-async function clipToSoulations(tab, form) {
-  const settings = await OF.getSettings();
-  if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/.test(tab.url)) {
-    notify("clip-fail-" + Date.now(), "مش هينفع أحفظ الصفحة دي", "افتح صفحة ويب عادية وجرّب تاني.");
-    return { ok: false, error: "صفحة غير قابلة للحفظ" };
-  }
-  let data;
+async function extractPage(tab) {
+  if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/.test(tab.url)) return null;
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["clipper.js"] });
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id }, func: () => window.__ofExtract && window.__ofExtract()
     });
-    data = results && results[0] && results[0].result;
-  } catch (e) { data = null; }
+    return (results && results[0] && results[0].result) || null;
+  } catch (e) { return null; }
+}
+async function clipToSoulations(tab, form) {
+  if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/.test(tab.url)) {
+    notify("clip-fail-" + Date.now(), "مش هينفع أحفظ الصفحة دي", "افتح صفحة ويب عادية وجرّب تاني.");
+    return { ok: false, error: "صفحة غير قابلة للحفظ" };
+  }
+  const data = await extractPage(tab);
   if (!data) {
     notify("clip-fail-" + Date.now(), "معرفتش أقرأ الصفحة", "جرّب تحدّث الصفحة وبعدين احفظها تاني.");
     return { ok: false, error: "تعذّرت قراءة الصفحة" };
@@ -406,7 +414,7 @@ async function clipToSoulations(tab, form) {
   let truncated = false;
   if (content.length > 90000) { content = content.slice(0, 90000); truncated = true; }
   try {
-    await OF.sendNoteToSoulations({
+    const page = await OF.sendNoteToSoulations({
       title, date: form.date || OF.dateKey(),
       url: String(form.url || "").trim() || data.url,
       extra: String(form.extra || "").trim(),
@@ -417,6 +425,11 @@ async function clipToSoulations(tab, form) {
   } catch (e) {
     notify("clip-fail-" + Date.now(), "النوت ما اتحفظتش في Soulations", String(e && e.message || e));
     return { ok: false, error: String(e && e.message || e) };
+  }
+  if (page && page._partial) {
+    notify("clip-partial-" + Date.now(), "النوت اتحفظت، بس آخر جزء من المحتوى ما وصلش",
+      title + " — افتحها في Soulations قبل ما تحفظها تاني عشان ما تتكررش.");
+    return { ok: true, partial: true, title, truncated };
   }
   notify("clip-ok-" + Date.now(), "اتحفظت نوت في Soulations ✓", title);
   return { ok: true, title, truncated };

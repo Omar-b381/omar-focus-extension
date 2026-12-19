@@ -383,7 +383,7 @@ OF.sendNoteToSoulations = async function (note) {
   const properties = {};
   properties[schema.title] = { title: [{ text: { content: String(note.title || "نوت").slice(0, 200) } }] };
   if (schema.date) properties[schema.date] = { date: { start: note.date || OF.dateKey() } };
-  if (schema.url && note.url) properties[schema.url] = { url: note.url };
+  if (schema.url && /^https?:\/\//i.test(String(note.url || ""))) properties[schema.url] = { url: note.url };
   const cat = OF.CAPTURE_CATEGORIES.find((c) => c.key === note.category);
   if (schema.select && cat && schema.selectOptions.includes(cat.notion)) {
     properties[schema.select] = { select: { name: cat.notion } };
@@ -398,14 +398,43 @@ OF.sendNoteToSoulations = async function (note) {
   ].filter(Boolean).join("\n").slice(0, 1900);
   if (schema.text && summary) properties[schema.text] = { rich_text: [{ text: { content: summary } }] };
 
-  // Markdown -> Notion blocks (chunked under the 2000-char rich-text limit)
+  // Markdown -> real Notion blocks: clickable links, bold/italic/code,
+  // image blocks, numbered lists, code blocks and dividers — not raw
+  // Markdown text. Rich text is chunked under Notion's 2000-char limit.
   const blocks = [];
+  const inline = (text) => {
+    const out = [];
+    const push = (content, ann, link) => {
+      let rest = String(content || "");
+      while (rest.length) {
+        const chunk = rest.slice(0, 1900); rest = rest.slice(1900);
+        const item = { type: "text", text: { content: chunk } };
+        if (link) item.text.link = { url: link };
+        if (ann && Object.keys(ann).length) item.annotations = ann;
+        out.push(item);
+      }
+    };
+    const re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*/g;
+    let last = 0, m;
+    while ((m = re.exec(String(text || "")))) {
+      if (m.index > last) push(String(text).slice(last, m.index));
+      if (m[1] !== undefined) push(m[1], null, m[2]);
+      else if (m[3] !== undefined) push(m[3], { bold: true });
+      else if (m[4] !== undefined) push(m[4], { code: true });
+      else push(m[5], { italic: true });
+      last = m.index + m[0].length;
+    }
+    if (last < String(text || "").length) push(String(text).slice(last));
+    return out.length ? out : [{ type: "text", text: { content: "" } }];
+  };
   const pushText = (type, text) => {
+    // Split very long lines first so no single rich-text item is huge.
     let rest = String(text || "");
+    if (!rest) rest = " ";
     while (rest.length) {
       const chunk = rest.slice(0, 1900); rest = rest.slice(1900);
       const b = { object: "block", type };
-      b[type] = { rich_text: [{ type: "text", text: { content: chunk } }] };
+      b[type] = { rich_text: inline(chunk) };
       blocks.push(b);
     }
   };
@@ -417,22 +446,60 @@ OF.sendNoteToSoulations = async function (note) {
   pushText("bulleted_list_item", "تاريخ الحفظ: " + (note.date || OF.dateKey()));
   pushText("bulleted_list_item", "التاج: clippings");
   if (note.extra) { pushText("heading_2", "ملاحظاتي"); pushText("paragraph", note.extra); }
-  String(note.content || "").split("\n").forEach((line) => {
-    const l = line.trim();
-    if (!l) return;
-    if (l.startsWith("### ")) pushText("heading_3", l.slice(4));
+  const lines = String(note.content || "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (!l) continue;
+    if (l.startsWith("```")) {
+      const code = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) { code.push(lines[i]); i++; }
+      const text = code.join("\n").trim();
+      if (text) {
+        let rest = text;
+        while (rest.length) {
+          const chunk = rest.slice(0, 1900); rest = rest.slice(1900);
+          blocks.push({ object: "block", type: "code",
+            code: { rich_text: [{ type: "text", text: { content: chunk } }], language: "plain text" } });
+        }
+      }
+      continue;
+    }
+    const img = l.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+    if (img) {
+      blocks.push({ object: "block", type: "image",
+        image: { type: "external", external: { url: img[2] },
+                 caption: img[1] ? [{ type: "text", text: { content: img[1].slice(0, 1900) } }] : [] } });
+    }
+    else if (/^#{4,6} /.test(l)) pushText("heading_3", l.replace(/^#{4,6} /, ""));
+    else if (l.startsWith("### ")) pushText("heading_3", l.slice(4));
     else if (l.startsWith("## ")) pushText("heading_2", l.slice(3));
     else if (l.startsWith("# ")) pushText("heading_1", l.slice(2));
+    else if (l === "---" || l === "***") blocks.push({ object: "block", type: "divider", divider: {} });
+    else if (/^\|[\s:|-]+\|$/.test(l)) continue; // table separator row
+    else if (l.startsWith("|") && l.endsWith("|")) {
+      pushText("paragraph", l.slice(1, -1).split("|").map((c) => c.trim()).filter(Boolean).join(" | "));
+    }
+    else if (/^\d+\. /.test(l)) pushText("numbered_list_item", l.replace(/^\d+\. /, ""));
     else if (l.startsWith("- ")) pushText("bulleted_list_item", l.slice(2));
     else if (l.startsWith("> ")) pushText("quote", l.slice(2));
     else pushText("paragraph", l);
-  });
+  }
   const page = await OF.notionApi(settings, "/pages", { method: "POST",
     body: { parent: { database_id: OF.extractNotionId(settings.notionCaptureDbId) },
             properties, children: blocks.slice(0, 100) } });
+  // If a later append batch fails, the note already exists with its first
+  // blocks — report partial success instead of "failed", so a retry does
+  // not create a duplicate note.
   for (let i = 100; i < blocks.length; i += 100) {
-    await OF.notionApi(settings, "/blocks/" + page.id + "/children", { method: "PATCH",
-      body: { children: blocks.slice(i, i + 100) } });
+    try {
+      await OF.notionApi(settings, "/blocks/" + page.id + "/children", { method: "PATCH",
+        body: { children: blocks.slice(i, i + 100) } });
+    } catch (e) {
+      page._partial = true;
+      page._partialError = String(e && e.message || e);
+      break;
+    }
   }
   return page;
 };

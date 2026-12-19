@@ -681,11 +681,24 @@ if (_clipBtn) _clipBtn.addEventListener("click", async () => {
     document.querySelector("#clipDate").value = d.getFullYear() + "-" +
       String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     document.querySelector("#clipExtra").focus();
+    // Prefill author / published date from the page itself, so Omar sees
+    // and can edit the properties before saving (not just behind the scenes).
+    if (OF.hasChrome && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({ type: "clip-metadata" }).then((res) => {
+        if (!res || !res.ok) return;
+        if (res.author && !document.querySelector("#clipAuthor").value)
+          document.querySelector("#clipAuthor").value = res.author;
+        if (res.published && !document.querySelector("#clipPublished").value)
+          document.querySelector("#clipPublished").value = res.published;
+      }).catch(() => null);
+    }
   }
 });
 const _clipSave = document.querySelector("#clipSave");
 if (_clipSave) _clipSave.addEventListener("click", async () => {
   const msg = document.querySelector("#captureMsg");
+  const saveBtn = document.querySelector("#clipSave");
+  if (saveBtn) saveBtn.disabled = true; // one click = one note, no duplicates
   if (msg) msg.textContent = "بقرأ الصفحة وبحفظ النوت في Soulations…";
   try {
     const res = await chrome.runtime.sendMessage({ type: "clip-soulations", note: {
@@ -697,7 +710,10 @@ if (_clipSave) _clipSave.addEventListener("click", async () => {
       author: document.querySelector("#clipAuthor").value,
       published: document.querySelector("#clipPublished").value
     }});
-    if (msg) msg.textContent = res && res.ok ? "اتحفظت النوت في Soulations ✓" : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
+    if (msg) msg.textContent = res && res.ok
+      ? (res.partial ? "اتحفظت النوت، بس آخر جزء من المحتوى ما وصلش — افتحها في Soulations قبل ما تحفظها تاني" : "اتحفظت النوت في Soulations ✓")
+      : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
     if (res && res.ok) document.querySelector("#clipForm").style.display = "none";
   } catch (e) { if (msg) msg.textContent = "حصلت مشكلة، جرّب تاني"; }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 });
