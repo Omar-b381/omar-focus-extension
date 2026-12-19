@@ -120,6 +120,11 @@ $("#openAzkar").addEventListener("click", async () => {
 
 (async function init() {
   settings = await OF.getSettings();
+  // Optional new-tab dashboard: when off, hand the tab back to a plain search page.
+  if (settings.newTabDashboard === false && !new URLSearchParams(location.search).get("blocked")) {
+    location.replace("https://www.google.com/");
+    return;
+  }
   const data = await OF.store.get(["tasks", "focusTaskId", "pomodoro"]);
   tasks = data.tasks || []; focusTaskId = data.focusTaskId || null;
   pomodoro = data.pomodoro || { mode: "focus", durationMin: settings.focusMin, running: false,

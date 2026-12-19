@@ -24,6 +24,7 @@
     dailyReviewTime: "21:00",
     updateHubUrl: "https://omar-focus-updates.vercel.app",
     updateNotify: true,
+    newTabDashboard: true,
     prePrayerMin: 10,
     autoStartBreak: false,
     focusBlocker: false,
