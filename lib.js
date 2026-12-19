@@ -18,7 +18,7 @@
     notionSchema: null,
     todoistToken: "",
     captureToNotion: true,
-    notionCaptureDbId: "2c481245515281759427f8a2ea335e1f", // Soulations
+    notionCaptureDbId: "",
     captureSchema: null,
     reviewNotify: true,
     dailyReviewTime: "21:00",
