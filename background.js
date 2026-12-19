@@ -128,6 +128,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.runtime.onStartup.addListener(async () => {
   await schedulePrayers();
   checkForUpdate();
+  prayerReminderCheck();
   await schedulePomodoro();
 });
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -136,7 +137,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "daily-refresh") { await schedulePrayers(); await scheduleCaptureAlarms(); return; }
   if (alarm.name === "capture-review" || alarm.name === "capture-due") { await captureReminder(alarm.name); return; }
   if (alarm.name === "update-check") { await checkForUpdate(); return; }
-  if (alarm.name === "prayer-reminder") { await prayerReminderCheck(true); return; }
+  if (alarm.name === "prayer-reminder") { await prayerReminderCheck(); return; }
   if (alarm.name.startsWith("prayer-pre-")) {
     const key = alarm.name.slice("prayer-pre-".length);
     const prayer = OF.PRAYERS.find((p) => p.key === key);
@@ -164,6 +165,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     if (!message || !message.type) return sendResponse(null);
     if (message.type === "reschedule-all") { await schedulePrayers(); await schedulePomodoro(); }
+    if (message.type === "check-prayer-reminder") { await prayerReminderCheck(); }
     else if (message.type === "pomodoro-schedule" || message.type === "pomodoro-clear") await schedulePomodoro();
     else if (message.type === "play-adhan") await playAudio("adhan");
     else if (message.type === "stop-audio") await stopAudio();
@@ -317,35 +319,32 @@ scheduleCaptureAlarms = async function () {
 // Reminds every N minutes about the prayer whose time we are currently in,
 // until Omar marks it done or the next prayer time starts.
 async function schedulePrayerReminder(info) {
+  // A repeating 1-minute check is far more robust than a single alarm:
+  // it self-heals after installs, reloads and browser restarts.
   await chrome.alarms.clear("prayer-reminder");
   const settings = await OF.getSettings();
   if (!settings.prayerRemind) return;
-  if (!info) { try { info = await OF.getPrayerInfo(settings, false); } catch (e) { return; } }
-  const doneMap = await OF.getPrayerDone();
-  const pending = OF.pendingPrayer(info.list, doneMap);
-  const everyMs = Math.max(1, settings.prayerRemindEveryMin || 10) * 60000;
-  if (pending) {
-    chrome.alarms.create("prayer-reminder", { when: Date.now() + everyMs });
-  } else if (info.next && !info.next.tomorrow) {
-    // first reminder one interval after the next prayer starts
-    chrome.alarms.create("prayer-reminder", { when: info.next.date.getTime() + everyMs });
-  }
+  chrome.alarms.create("prayer-reminder", { delayInMinutes: 0.5, periodInMinutes: 1 });
 }
-async function prayerReminderCheck(notifyNow) {
+async function prayerReminderCheck() {
   const settings = await OF.getSettings();
   if (!settings.prayerRemind) return;
   let info;
   try { info = await OF.getPrayerInfo(settings, false); } catch (e) { return; }
   const doneMap = await OF.getPrayerDone();
   const pending = OF.pendingPrayer(info.list, doneMap);
-  if (pending && notifyNow) {
-    const mins = Math.max(1, Math.round((Date.now() - pending.date.getTime()) / 60000));
-    notify("prayer-remind-" + pending.key + "-" + Date.now(),
-      "صلاة " + pending.ar + " — لسه ما علّمتش عليها",
-      "دخل وقتها من " + mins + " دقيقة. صليتها؟ علّم عليها عشان التذكير يقف.",
-      [{ title: "صليتها ✓" }]);
-  }
-  await schedulePrayerReminder(info);
+  if (!pending) return;
+  const everyMs = Math.max(1, settings.prayerRemindEveryMin || 10) * 60000;
+  const { lastPrayerRemind } = await OF.store.get(["lastPrayerRemind"]);
+  const lastAt = (lastPrayerRemind && lastPrayerRemind.key === pending.key) ? lastPrayerRemind.at : 0;
+  const anchor = Math.max(pending.date.getTime(), lastAt);
+  if (Date.now() - anchor < everyMs - 30000) return; // not due yet
+  const mins = Math.max(1, Math.round((Date.now() - pending.date.getTime()) / 60000));
+  await OF.store.set({ lastPrayerRemind: { key: pending.key, at: Date.now() } });
+  notify("prayer-remind-" + pending.key + "-" + Date.now(),
+    "صلاة " + pending.ar + " — لسه ما علّمتش عليها",
+    "دخل وقتها من " + mins + " دقيقة. صليتها؟ علّم عليها عشان التذكير يقف.",
+    [{ title: "صليتها ✓" }]);
 }
 chrome.notifications.onButtonClicked.addListener(async (id, buttonIndex) => {
   const m = String(id).match(/^prayer-remind-([A-Za-z]+)-/);
