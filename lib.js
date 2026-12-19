@@ -388,7 +388,14 @@ OF.sendNoteToSoulations = async function (note) {
   if (schema.select && cat && schema.selectOptions.includes(cat.notion)) {
     properties[schema.select] = { select: { name: cat.notion } };
   }
-  const summary = [note.url, note.extra ? "ملاحظاتي: " + note.extra : ""].filter(Boolean).join("\n").slice(0, 1900);
+  const summary = [
+    "المصدر: " + (note.url || ""),
+    note.author ? "الكاتب: " + note.author : "",
+    note.published ? "تاريخ النشر: " + note.published : "",
+    "تاريخ الحفظ: " + (note.date || OF.dateKey()),
+    "التاج: clippings",
+    note.extra ? "ملاحظاتي: " + note.extra : ""
+  ].filter(Boolean).join("\n").slice(0, 1900);
   if (schema.text && summary) properties[schema.text] = { rich_text: [{ text: { content: summary } }] };
 
   // Markdown -> Notion blocks (chunked under the 2000-char rich-text limit)
@@ -402,8 +409,14 @@ OF.sendNoteToSoulations = async function (note) {
       blocks.push(b);
     }
   };
+  pushText("heading_2", "الخصائص");
+  pushText("bulleted_list_item", "العنوان: " + (note.title || ""));
+  if (note.url) pushText("bulleted_list_item", "المصدر: " + note.url);
+  if (note.author) pushText("bulleted_list_item", "الكاتب: " + note.author);
+  if (note.published) pushText("bulleted_list_item", "تاريخ النشر: " + note.published);
+  pushText("bulleted_list_item", "تاريخ الحفظ: " + (note.date || OF.dateKey()));
+  pushText("bulleted_list_item", "التاج: clippings");
   if (note.extra) { pushText("heading_2", "ملاحظاتي"); pushText("paragraph", note.extra); }
-  if (note.url) pushText("paragraph", "المصدر: " + note.url);
   String(note.content || "").split("\n").forEach((line) => {
     const l = line.trim();
     if (!l) return;

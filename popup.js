@@ -693,7 +693,9 @@ if (_clipSave) _clipSave.addEventListener("click", async () => {
       date: document.querySelector("#clipDate").value,
       category: document.querySelector("#clipCat").value,
       extra: document.querySelector("#clipExtra").value,
-      url: document.querySelector("#clipUrl").value
+      url: document.querySelector("#clipUrl").value,
+      author: document.querySelector("#clipAuthor").value,
+      published: document.querySelector("#clipPublished").value
     }});
     if (msg) msg.textContent = res && res.ok ? "اتحفظت النوت في Soulations ✓" : ((res && res.error) || "حصلت مشكلة، جرّب تاني");
     if (res && res.ok) document.querySelector("#clipForm").style.display = "none";

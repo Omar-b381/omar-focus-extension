@@ -410,6 +410,8 @@ async function clipToSoulations(tab, form) {
       title, date: form.date || OF.dateKey(),
       url: String(form.url || "").trim() || data.url,
       extra: String(form.extra || "").trim(),
+      author: String(form.author || "").trim() || data.author || "",
+      published: String(form.published || "").trim() || (data.published || "").slice(0, 10),
       category: form.category || "link", content
     });
   } catch (e) {
