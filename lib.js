@@ -366,7 +366,7 @@ OF.sendNoteToSoulations = async function (note) {
   if (!settings.notionToken || !settings.notionCaptureDbId) {
     throw new Error("اربط Notion وقاعدة Soulations من الإعدادات الأول");
   }
-  let schema = settings.captureSchema;
+  let schema = null;
   if (!schema) {
     const db = await OF.notionApi(settings, "/databases/" + OF.extractNotionId(settings.notionCaptureDbId));
     const props = db.properties || {};
@@ -380,6 +380,19 @@ OF.sendNoteToSoulations = async function (note) {
       if (p.type === "date" && !schema.date) schema.date = name;
       if (p.type === "url" && !schema.url) schema.url = name;
     });
+    // Omar asked for a real Link column (and Date) in Soulations:
+    // create them once via the API if the database does not have them.
+    const addProps = {};
+    if (!schema.url) addProps["Link"] = { url: {} };
+    if (!schema.date) addProps["Date"] = { date: {} };
+    if (Object.keys(addProps).length) {
+      try {
+        await OF.notionApi(settings, "/databases/" + OF.extractNotionId(settings.notionCaptureDbId),
+          { method: "PATCH", body: { properties: addProps } });
+        if (!schema.url) schema.url = "Link";
+        if (!schema.date) schema.date = "Date";
+      } catch (e) { /* no schema-edit permission: note still saves without them */ }
+    }
     await OF.saveSettings({ captureSchema: schema });
   }
   const properties = {};
