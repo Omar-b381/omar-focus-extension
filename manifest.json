@@ -48,7 +48,7 @@
     "activeTab",
     "scripting"
   ],
-  "version": "2.5.2",
+  "version": "2.6.0",
   "side_panel": {
     "default_path": "popup.html"
   },
@@ -69,6 +69,13 @@
         "mac": "Command+Shift+F"
       },
       "description": "افتح Omar Focus"
+    },
+    "quick-note": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+N",
+        "mac": "Command+Shift+N"
+      },
+      "description": "نوت سريعة إلى Soulations"
     }
   }
 }

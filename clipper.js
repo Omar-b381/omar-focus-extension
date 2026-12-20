@@ -72,6 +72,16 @@
       description: meta('meta[name="description"]') || meta('meta[property="og:description"]'),
       site: meta('meta[property="og:site_name"]') || location.hostname,
       selection,
+      video: (() => {
+        if (!/(^|\.)youtube\.com$/.test(location.hostname)) return null;
+        const v = document.querySelector("video");
+        const channelEl = document.querySelector("ytd-channel-name a, #owner #channel-name a");
+        const time = v ? Math.floor(v.currentTime || 0) : 0;
+        const u = new URL(location.href);
+        u.searchParams.set("t", time + "s");
+        return { time, channel: channelEl ? clean(channelEl.textContent) : "",
+                 resumeUrl: u.toString() };
+      })(),
       body: body.slice(0, 60000)
     };
   };

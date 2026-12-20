@@ -214,6 +214,7 @@
     return { capture, duplicate: false };
   }
   async function updateCapture(id, patch) {
+    if (patch && patch.status === "reviewed") OF.logEvent("reviewed");
     const captures = await getCaptures();
     const c = captures.find((x) => x.id === id);
     if (!c) return null;
@@ -325,6 +326,7 @@ OF.getPrayerDone = async function () {
   return prayerDone.done || {};
 };
 OF.setPrayerDone = async function (key, done) {
+  if (done) OF.logEvent("prayer");
   const current = await OF.getPrayerDone();
   if (done) current[key] = Date.now(); else delete current[key];
   await OF.store.set({ prayerDone: { dateKey: OF.dateKey(), done: current } });
@@ -502,4 +504,31 @@ OF.sendNoteToSoulations = async function (note) {
     }
   }
   return page;
+};
+
+/* ---------- weekly stats log ---------- */
+OF.logEvent = async function (type) {
+  try {
+    const { statsLog } = await OF.store.get(["statsLog"]);
+    const log = Array.isArray(statsLog) ? statsLog : [];
+    log.push({ d: OF.dateKey(), t: type });
+    await OF.store.set({ statsLog: log.slice(-3000) });
+  } catch (e) {}
+};
+OF.weeklyStats = async function () {
+  const { statsLog } = await OF.store.get(["statsLog"]);
+  const log = Array.isArray(statsLog) ? statsLog : [];
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const dayLog = log.filter((e) => e.d === key);
+    days.push({ key, label: ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][d.getDay()],
+      focus: dayLog.filter((e) => e.t === "focus").length,
+      prayers: dayLog.filter((e) => e.t === "prayer").length,
+      reviewed: dayLog.filter((e) => e.t === "reviewed").length,
+      notes: dayLog.filter((e) => e.t === "note").length });
+  }
+  const sum = (k) => days.reduce((a, d) => a + d[k], 0);
+  return { days, focus: sum("focus"), prayers: sum("prayers"), reviewed: sum("reviewed"), notes: sum("notes") };
 };

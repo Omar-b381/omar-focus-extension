@@ -148,3 +148,25 @@ $("#openAzkar").addEventListener("click", async () => {
   }, 5000);
   setInterval(render, 1000);
 })();
+
+/* ---------- weekly stats ---------- */
+(async function renderWeekly() {
+  const el = document.querySelector("#weeklyStats");
+  if (!el || !OF.weeklyStats) return;
+  const s = await OF.weeklyStats();
+  const captures = await OF.getCaptures();
+  const waiting = OF.unreviewed(captures).length;
+  const maxFocus = Math.max(1, ...s.days.map((d) => d.focus));
+  const bars = s.days.map((d) =>
+    '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1">' +
+    '<div style="font-size:12px;opacity:.75">' + d.focus + '</div>' +
+    '<div style="width:22px;border-radius:6px;background:#0f766e;height:' + Math.max(4, Math.round(d.focus / maxFocus * 56)) + 'px"></div>' +
+    '<div style="font-size:11px;opacity:.7">' + d.label.slice(0, 4) + '</div></div>').join("");
+  el.innerHTML =
+    '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:15px;margin-bottom:10px">' +
+    '<span>🎯 جلسات تركيز: <b>' + s.focus + '</b></span>' +
+    '<span>🕌 صلوات: <b>' + s.prayers + ' / 35</b></span>' +
+    '<span>📌 راجعت: <b>' + s.reviewed + '</b> • مستني: <b>' + waiting + '</b></span>' +
+    '<span>⚡ نوتات: <b>' + s.notes + '</b></span></div>' +
+    '<div style="display:flex;gap:6px;align-items:flex-end">' + bars + '</div>';
+})();

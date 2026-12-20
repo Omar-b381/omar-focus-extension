@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>نوت سريعة — Omar Focus</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 16px; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  .hint { opacity: .7; font-size: 13px; margin-bottom: 10px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 150px; resize: vertical; }
+  #msg { margin-top: 8px; font-size: 14px; min-height: 20px; }
+</style>
+</head>
+<body>
+<h2>نوت سريعة ⚡</h2>
+<div class="hint">اكتب الفكرة، أول سطر هيبقى العنوان. Ctrl+Enter للحفظ في Soulations.</div>
+<textarea id="noteText" class="text-input" placeholder="الفكرة اللي جت في دماغك دلوقتي…"></textarea>
+<button class="big-btn" id="saveNote" style="width:100%;padding:12px;margin-top:10px">احفظ في Soulations</button>
+<div id="msg"></div>
+<script src="quicknote.js"></script>
+</body>
+</html>

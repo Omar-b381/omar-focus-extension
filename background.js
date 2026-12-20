@@ -89,6 +89,7 @@ async function pomodoroFinished() {
   if (wasFocus) {
     if (pomodoro.dateKey !== OF.dateKey()) { pomodoro.sessions = 0; pomodoro.dateKey = OF.dateKey(); }
     pomodoro.sessions = (pomodoro.sessions || 0) + 1;
+    OF.logEvent("focus");
     pomodoro.mode = "break";
     pomodoro.durationMin = settings.breakMin;
   } else {
@@ -243,6 +244,11 @@ if (chrome.contextMenus) {
 }
 if (chrome.commands) {
   chrome.commands.onCommand.addListener(async (command) => {
+    if (command === "quick-note") {
+      chrome.windows.create({ url: chrome.runtime.getURL("quicknote.html"),
+        type: "popup", width: 440, height: 340 });
+      return;
+    }
     if (command !== "capture-page") return;
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs && tabs[0];
@@ -410,6 +416,12 @@ async function clipToSoulations(tab, form) {
   let content = "";
   if (data.description) content += "> " + data.description + "\n\n";
   if (data.selection) content += "## النص المحدد\n\n> " + data.selection + "\n\n";
+  if (data.video) {
+    const mm = Math.floor(data.video.time / 60), ss = String(Math.floor(data.video.time % 60)).padStart(2, "0");
+    content += "## الفيديو\n\n- القناة: " + (data.video.channel || "") +
+      "\n- وقفت عند: " + mm + ":" + ss +
+      "\n- أكمل من هنا: " + data.video.resumeUrl + "\n\n";
+  }
   content += data.body || "";
   let truncated = false;
   if (content.length > 90000) { content = content.slice(0, 90000); truncated = true; }
