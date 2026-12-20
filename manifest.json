@@ -48,7 +48,7 @@
     "activeTab",
     "scripting"
   ],
-  "version": "2.6.1",
+  "version": "2.6.2",
   "side_panel": {
     "default_path": "popup.html"
   },
@@ -72,8 +72,8 @@
     },
     "quick-note": {
       "suggested_key": {
-        "default": "Alt+Shift+N",
-        "mac": "Alt+Shift+N"
+        "default": "Alt+Shift+Q",
+        "mac": "Alt+Shift+Q"
       },
       "description": "نوت سريعة إلى Soulations"
     }
