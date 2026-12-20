@@ -5,7 +5,7 @@ const btn = document.querySelector("#fSave");
 const msg = document.querySelector("#msg");
 let sourceUrl = "";
 function renderPreview() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = OF.dateKey(); // local date, not UTC (preview must match save)
   previewEl.textContent =
     "العنوان: " + (titleEl.value.trim() || "—") + "\n" +
     "المصدر: " + (sourceUrl || "—") + "\n" +

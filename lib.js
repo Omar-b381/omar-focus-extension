@@ -250,7 +250,9 @@
     const settings = await getSettings();
     if (!settings.captureToNotion || !settings.notionToken || !settings.notionCaptureDbId) return null;
     let schema = settings.captureSchema;
-    if (!schema) {
+    // A schema cached before 2.7.1 has no Link column: refresh it (and
+    // create Link/Date below) instead of silently saving without them.
+    if (!schema || !schema.url || !schema.date) {
       const db = await notionApi(settings, "/databases/" + extractNotionId(settings.notionCaptureDbId));
       const props = db.properties || {};
       schema = { title: null, text: null, select: null, selectOptions: [], date: null, url: null };
@@ -265,6 +267,17 @@
         if (p.type === "url" && !schema.url) schema.url = name;
       });
       if (!schema.title) throw new Error("قاعدة الالتقاط في Notion مفيهاش عمود عنوان");
+      const addProps = {};
+      if (!schema.url) addProps["Link"] = { url: {} };
+      if (!schema.date) addProps["Date"] = { date: {} };
+      if (Object.keys(addProps).length) {
+        try {
+          await notionApi(settings, "/databases/" + extractNotionId(settings.notionCaptureDbId),
+            { method: "PATCH", body: { properties: addProps } });
+          if (!schema.url) schema.url = "Link";
+          if (!schema.date) schema.date = "Date";
+        } catch (e) { /* capture still saves; the note path reports this */ }
+      }
       await saveSettings({ captureSchema: schema });
     }
     const cat = CAPTURE_CATEGORIES.find((c) => c.key === capture.category);
@@ -273,7 +286,9 @@
     const bodyText = [capture.url, capture.note ? "ليه حفظته: " + capture.note : "", capture.selection]
       .filter(Boolean).join("\n").slice(0, 1900);
     if (schema.text && bodyText) properties[schema.text] = { rich_text: [{ text: { content: bodyText } }] };
-    if (schema.url && capture.url) properties[schema.url] = { url: capture.url };
+    if (schema.url && /^https?:\/\//i.test(String(capture.url || ""))) {
+      properties[schema.url] = { url: capture.url };
+    }
     if (schema.select && cat && schema.selectOptions.includes(cat.notion)) {
       properties[schema.select] = { select: { name: cat.notion } };
     }
@@ -367,6 +382,7 @@ OF.sendNoteToSoulations = async function (note) {
     throw new Error("اربط Notion وقاعدة Soulations من الإعدادات الأول");
   }
   let schema = null;
+  let schemaWarning = "";
   if (!schema) {
     const db = await OF.notionApi(settings, "/databases/" + OF.extractNotionId(settings.notionCaptureDbId));
     const props = db.properties || {};
@@ -391,7 +407,11 @@ OF.sendNoteToSoulations = async function (note) {
           { method: "PATCH", body: { properties: addProps } });
         if (!schema.url) schema.url = "Link";
         if (!schema.date) schema.date = "Date";
-      } catch (e) { /* no schema-edit permission: note still saves without them */ }
+      } catch (e) {
+        // Note still saves, but never silently: the caller tells Omar the
+        // Link/Date column could not be created (usually schema permission).
+        schemaWarning = String(e && e.message || e);
+      }
     }
     await OF.saveSettings({ captureSchema: schema });
   }
@@ -503,6 +523,7 @@ OF.sendNoteToSoulations = async function (note) {
   const page = await OF.notionApi(settings, "/pages", { method: "POST",
     body: { parent: { database_id: OF.extractNotionId(settings.notionCaptureDbId) },
             properties, children: blocks.slice(0, 100) } });
+  if (schemaWarning) page._schemaWarning = schemaWarning;
   // If a later append batch fails, the note already exists with its first
   // blocks — report partial success instead of "failed", so a retry does
   // not create a duplicate note.

@@ -213,6 +213,10 @@ async function saveQuickNote(rawText, opts) {
       return { ok: true, partial: true, title,
         message: "اتحفظت في Soulations، بس آخر جزء ما وصلش — افتحها قبل ما تحفظها تاني" };
     }
+    if (page && page._schemaWarning) {
+      return { ok: true, title,
+        message: "اتحفظت في Soulations، بس عمود Link ما اتعملش: " + page._schemaWarning };
+    }
     return { ok: true, title, message: "اتحفظت في Soulations ✓" };
   } catch (e) {
     // Soulations refused (not linked/shared, offline...): keep the idea
@@ -456,8 +460,9 @@ async function clipToSoulations(tab, form) {
   content += data.body || "";
   let truncated = false;
   if (content.length > 90000) { content = content.slice(0, 90000); truncated = true; }
+  let page;
   try {
-    const page = await OF.sendNoteToSoulations({
+    page = await OF.sendNoteToSoulations({
       title, date: form.date || OF.dateKey(),
       url: String(form.url || "").trim() || data.url,
       extra: String(form.extra || "").trim(),
@@ -474,6 +479,11 @@ async function clipToSoulations(tab, form) {
     notify("clip-partial-" + Date.now(), "النوت اتحفظت، بس آخر جزء من المحتوى ما وصلش",
       title + " — افتحها في Soulations قبل ما تحفظها تاني عشان ما تتكررش.");
     return { ok: true, partial: true, title, truncated };
+  }
+  if (page && page._schemaWarning) {
+    notify("clip-warn-" + Date.now(), "النوت اتحفظت، بس عمود Link ما اتعملش",
+      title + " — " + page._schemaWarning);
+    return { ok: true, title, truncated, schemaWarning: page._schemaWarning };
   }
   notify("clip-ok-" + Date.now(), "اتحفظت نوت في Soulations ✓", title);
   return { ok: true, title, truncated };

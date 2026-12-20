@@ -1,9 +1,11 @@
+@font-face{font-family:"Cairo";src:url("fonts/Cairo-Regular.ttf") format("truetype");font-weight:400 600}
+@font-face{font-family:"Cairo";src:url("fonts/Cairo-Bold.ttf") format("truetype");font-weight:700 900}
 :root{
   --bg:#FAF8F4; --card:#fff; --ink:#10243E; --muted:#667085; --line:#E7E0D4;
   --teal:#0E7C86; --teal-dark:#0A5E66; --orange:#FF6B2C; --navy:#10243E; --ok:#1E9E6A;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+body{margin:0;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
 button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit}
 
