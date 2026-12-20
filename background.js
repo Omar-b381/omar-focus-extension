@@ -173,12 +173,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const data = tabs && tabs[0] ? await extractPage(tabs[0]) : null;
       if (sendResponse) sendResponse(data ? { ok: true, title: data.title, url: data.url,
         author: data.author || "", published: (data.published || "").slice(0, 10) } : { ok: false });
+      return;
     }
     else if (message.type === "clip-soulations") {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const result = tabs && tabs[0] ? await clipToSoulations(tabs[0], message.note || {})
         : { ok: false, error: "مفيش صفحة نشطة" };
       if (sendResponse) sendResponse(result);
+      return;
+    }
+    else if (message.type === "quick-note-save") {
+      const result = await saveQuickNote(message.text || "", { title: message.title, url: message.url });
+      if (sendResponse) sendResponse(result);
+      return;
     }
     else if (message.type === "pomodoro-schedule" || message.type === "pomodoro-clear") await schedulePomodoro();
     else if (message.type === "play-adhan") await playAudio("adhan");
@@ -189,6 +196,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 /* ---------- Omar Capture: context menu, shortcut, anti-forget reminders ---------- */
+/* ---------- quick note (Alt+Shift+Q) -> Soulations, never silently lost ---------- */
+async function saveQuickNote(rawText, opts) {
+  opts = opts || {};
+  const text = String(rawText || "").trim();
+  if (!text) return { ok: false, error: "اكتب حاجة الأول" };
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const title = String(opts.title || lines[0] || "نوت سريعة").slice(0, 120);
+  try {
+    const page = await OF.sendNoteToSoulations({
+      title, date: OF.dateKey(), url: opts.url || "", extra: "", author: "", published: "",
+      category: "idea", tag: opts.url ? "clippings" : "quick-note", content: text
+    });
+    await OF.logEvent("note");
+    if (page && page._partial) {
+      return { ok: true, partial: true, title,
+        message: "اتحفظت في Soulations، بس آخر جزء ما وصلش — افتحها قبل ما تحفظها تاني" };
+    }
+    return { ok: true, title, message: "اتحفظت في Soulations ✓" };
+  } catch (e) {
+    // Soulations refused (not linked/shared, offline...): keep the idea
+    // locally in Omar Capture with a tomorrow reminder instead of losing it.
+    try {
+      await OF.addCapture({ title, url: opts.url || "", note: text, selection: text.slice(0, 2000),
+        category: "idea", remindAt: defaultRemind(), source: "quick-note" });
+      updateBadge(); scheduleCaptureAlarms();
+      return { ok: true, local: true, title,
+        message: "اتحفظت محليًا في Omar Capture وهفكّرك بيها بكرة، بس Soulations رفضت: " + String(e && e.message || e) };
+    } catch (e2) {
+      return { ok: false, error: "ما اتحفظتش: " + String(e && e.message || e) };
+    }
+  }
+}
 async function captureAndNotify(input) {
   const { capture, duplicate } = await OF.addCapture(input);
   updateBadge();
@@ -214,32 +253,24 @@ function defaultRemind() {
 function setupContextMenus() {
   if (!chrome.contextMenus) return;
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "of-capture-page", title: "احفظ الصفحة في Omar Capture", contexts: ["page"] });
-    chrome.contextMenus.create({ id: "of-capture-link", title: "احفظ الرابط في Omar Capture", contexts: ["link"] });
-    chrome.contextMenus.create({ id: "of-capture-selection", title: "احفظ النص المحدد في Omar Capture", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: "of-clip-obsidian", title: "احفظ كنوت في Soulations", contexts: ["page", "selection"] });
-    OF.CAPTURE_CATEGORIES.forEach((c) => {
-      chrome.contextMenus.create({ id: "of-capture-page-" + c.key, parentId: "of-capture-page",
-        title: "كـ" + c.ar, contexts: ["page"] });
-    });
+    // One entry only — no category submenu to get lost in.
+    chrome.contextMenus.create({ id: "of-note-form", title: "احفظ كنوت في Soulations…",
+      contexts: ["page", "selection", "link"] });
   });
+}
+async function openNoteForm(pending) {
+  await OF.store.set({ pendingCapture: pending });
+  chrome.windows.create({ url: chrome.runtime.getURL("captureform.html"),
+    type: "popup", width: 520, height: 640 });
 }
 if (chrome.contextMenus) {
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-    if (info.menuItemId === "of-clip-obsidian" && tab) { await clipToSoulations(tab, {}); return; }
-    const catMatch = String(info.menuItemId).match(/^of-capture-page-(.+)$/);
-    const category = catMatch ? catMatch[1] : "link";
-    if (info.menuItemId === "of-capture-link") {
-      await captureAndNotify({ title: info.linkUrl, url: info.linkUrl, category: "link",
-        remindAt: defaultRemind(), source: "context-menu" });
-    } else if (info.menuItemId === "of-capture-selection") {
-      await captureAndNotify({ title: (tab && tab.title) || "نص محفوظ", url: (tab && tab.url) || info.pageUrl,
-        selection: info.selectionText || "", category: "idea",
-        remindAt: defaultRemind(), source: "context-menu" });
-    } else if (tab) {
-      await captureAndNotify({ title: tab.title, url: tab.url, category,
-        remindAt: defaultRemind(), source: "context-menu" });
-    }
+    if (info.menuItemId !== "of-note-form") return;
+    await openNoteForm({
+      title: (tab && tab.title) || "",
+      text: info.selectionText || "",
+      url: info.linkUrl || (tab && tab.url) || info.pageUrl || ""
+    });
   });
 }
 if (chrome.commands) {
@@ -438,6 +469,7 @@ async function clipToSoulations(tab, form) {
     notify("clip-fail-" + Date.now(), "النوت ما اتحفظتش في Soulations", String(e && e.message || e));
     return { ok: false, error: String(e && e.message || e) };
   }
+  await OF.logEvent("note");
   if (page && page._partial) {
     notify("clip-partial-" + Date.now(), "النوت اتحفظت، بس آخر جزء من المحتوى ما وصلش",
       title + " — افتحها في Soulations قبل ما تحفظها تاني عشان ما تتكررش.");

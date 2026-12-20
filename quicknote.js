@@ -8,7 +8,8 @@ async function save() {
   btn.disabled = true; msg.textContent = "بحفظ في Soulations…";
   try {
     const res = await chrome.runtime.sendMessage({ type: "quick-note-save", text });
-    if (res && res.ok) { msg.textContent = "اتحفظت ✓"; setTimeout(() => window.close(), 700); }
+    if (res && res.ok) { msg.textContent = res.message || "اتحفظت ✓";
+      setTimeout(() => window.close(), res.local || res.partial ? 2600 : 700); }
     else { msg.textContent = (res && res.error) || "حصلت مشكلة"; btn.disabled = false; }
   } catch (e) { msg.textContent = "حصلت مشكلة"; btn.disabled = false; }
 }

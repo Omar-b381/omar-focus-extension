@@ -391,11 +391,11 @@ OF.sendNoteToSoulations = async function (note) {
     properties[schema.select] = { select: { name: cat.notion } };
   }
   const summary = [
-    "المصدر: " + (note.url || ""),
+    note.url ? "المصدر: " + note.url : "",
     note.author ? "الكاتب: " + note.author : "",
     note.published ? "تاريخ النشر: " + note.published : "",
     "تاريخ الحفظ: " + (note.date || OF.dateKey()),
-    "التاج: clippings",
+    "التاج: " + (note.tag || "clippings"),
     note.extra ? "ملاحظاتي: " + note.extra : ""
   ].filter(Boolean).join("\n").slice(0, 1900);
   if (schema.text && summary) properties[schema.text] = { rich_text: [{ text: { content: summary } }] };
@@ -446,7 +446,7 @@ OF.sendNoteToSoulations = async function (note) {
   if (note.author) pushText("bulleted_list_item", "الكاتب: " + note.author);
   if (note.published) pushText("bulleted_list_item", "تاريخ النشر: " + note.published);
   pushText("bulleted_list_item", "تاريخ الحفظ: " + (note.date || OF.dateKey()));
-  pushText("bulleted_list_item", "التاج: clippings");
+  pushText("bulleted_list_item", "التاج: " + (note.tag || "clippings"));
   if (note.extra) { pushText("heading_2", "ملاحظاتي"); pushText("paragraph", note.extra); }
   const lines = String(note.content || "").split("\n");
   for (let i = 0; i < lines.length; i++) {

@@ -83,6 +83,7 @@
       <div class="cc-title" id="ccTitle">…</div>
       <div class="cc-url" id="ccUrl" dir="ltr"></div>
     </div>
+    <details class="manual-add"><summary>خيارات إضافية (تصنيف وتذكير)</summary>
     <div class="chips wrap" id="captureCats"></div>
     <input type="text" id="captureNote" class="text-input" placeholder="ليه حفظته؟ سطر واحد يكفي…" autocomplete="off">
     <div class="add-row" style="margin-top:8px">
@@ -92,11 +93,12 @@
         <option value="7">الأسبوع الجاي</option>
         <option value="0">من غير تذكير</option>
       </select>
-      <button class="big-btn" id="saveCapture" style="flex:1;padding:12px">احفظها ومتنسهاش</button>
-    </div>
+    </div></details>
+    <button class="big-btn" id="saveCapture" style="width:100%;padding:12px;margin-top:8px">احفظها ومتنسهاش</button>
     <button class="ghost-btn" id="clipObsidian" style="width:100%;margin-top:8px">احفظ الصفحة كنوت في Soulations</button>
     <div id="clipForm" style="display:none;margin-top:8px">
       <input type="text" id="clipTitle" class="text-input" placeholder="عنوان النوت" autocomplete="off">
+      <details class="manual-add"><summary>خصائص إضافية (تاريخ وتصنيف وكاتب)</summary>
       <div class="add-row" style="margin-top:6px">
         <input type="date" id="clipDate" class="text-input" style="flex:1">
         <select id="clipCat" style="flex:1">
@@ -108,7 +110,7 @@
       <div class="add-row" style="margin-top:6px">
         <input type="text" id="clipAuthor" class="text-input" placeholder="الكاتب (اختياري)" autocomplete="off" style="flex:1">
         <input type="date" id="clipPublished" class="text-input" title="تاريخ النشر" style="flex:1">
-      </div>
+      </div></details>
       <textarea id="clipExtra" class="text-input" rows="3" placeholder="معلومات إضافية أو ملاحظاتك (اختياري)…" style="margin-top:6px"></textarea>
       <input type="text" id="clipUrl" class="text-input" placeholder="لينك (اختياري)" dir="ltr" autocomplete="off" style="margin-top:6px">
       <button class="big-btn" id="clipSave" style="width:100%;padding:12px;margin-top:8px">احفظ النوت في Soulations</button>
@@ -120,6 +122,7 @@
       <button class="ghost-btn" id="saveManual" style="width:100%">حفظ يدوي</button>
     </details>
     <div class="msg" id="captureMsg"></div>
+    <details class="manual-add"><summary>بحث وفلترة وتصدير</summary>
     <input type="text" id="captureSearch" class="text-input" placeholder="دوّر في اللي حفظته…" autocomplete="off">
     <div class="chips wrap" id="captureFilters">
       <button class="chip active" data-filter="inbox">لسه ما اتراجعش</button>
@@ -131,7 +134,7 @@
     <div class="row-btns">
       <button class="ghost-btn" id="exportCaptures">تصدير CSV</button>
       <button class="ghost-btn" id="reviewOldest">راجع الأقدم</button>
-    </div>
+    </div></details>
   </section>
 
   <section class="tab-page" id="tab-prayer">

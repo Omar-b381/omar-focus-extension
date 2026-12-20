@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حفظ نوت — Omar Focus</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 16px; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  label { display:block; font-size:13px; opacity:.75; margin:10px 0 4px; }
+  textarea { width:100%; box-sizing:border-box; min-height:130px; resize:vertical; }
+  input { width:100%; box-sizing:border-box; }
+  #preview { border:1px solid rgba(128,128,128,.35); border-radius:12px; padding:12px;
+             margin-top:6px; white-space:pre-wrap; font-size:14px; max-height:180px; overflow:auto; }
+  #msg { margin-top:8px; font-size:14px; min-height:20px; }
+</style>
+</head>
+<body>
+<h2>احفظ كنوت في Soulations</h2>
+<label>العنوان</label>
+<input type="text" id="fTitle" class="text-input" autocomplete="off">
+<label>النص</label>
+<textarea id="fText" class="text-input" placeholder="النص اللي عاوز تحفظه، أو ملاحظتك…"></textarea>
+<label>معاينة أخيرة — ده اللي هيتحفظ بالظبط</label>
+<div id="preview"></div>
+<button class="big-btn" id="fSave" style="width:100%;padding:13px;margin-top:12px">احفظ النوت</button>
+<div id="msg"></div>
+<script src="lib.js"></script>
+<script src="captureform.js"></script>
+</body>
+</html>
